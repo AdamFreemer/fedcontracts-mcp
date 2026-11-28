@@ -60,8 +60,9 @@ closed JSON schemas, so bad input comes back as a readable tool error.
 
 Server URL: `https://fedcontracts.adamfreemer.com/mcp`
 
-- **Claude.ai / Claude Desktop:** Settings, Connectors, Add custom connector,
-  then paste the server URL.
+- **Claude.ai / Claude Desktop:** Plugins, Add, Custom connector. Paste the
+  server URL and choose "No sign-in" (Claude detects it). The tools show as
+  read-only.
 - **Claude Code:**
   ```sh
   claude mcp add --transport http fedcontracts https://fedcontracts.adamfreemer.com/mcp
