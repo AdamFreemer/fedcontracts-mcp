@@ -1,24 +1,178 @@
-# README
+# FedContracts MCP
 
-This README would normally document whatever steps are necessary to get the
-application up and running.
+A remote [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
+(Claude, ChatGPT, Cursor) query federal IT and software contract awards from
+[USAspending.gov](https://www.usaspending.gov).
 
-Things you may want to cover:
+Contract awards are an early hiring signal. A company that just won a large
+services contract has to staff it. A contract nearing its final end date is
+likely to be recompeted, so the incumbent and its competitors both start
+hiring. FedContracts is for job seekers, contractors looking for work, and
+small firms doing market research. It answers questions like "who just won
+work at VA?" or "which DHS contracts end in the next six months?"
 
-* Ruby version
+Built with Rails 8 and the official [`mcp` Ruby SDK](https://github.com/modelcontextprotocol/ruby-sdk).
+It is public, read-only, and needs no account or API key.
 
-* System dependencies
+## Architecture
 
-* Configuration
+```mermaid
+flowchart LR
+    USA[("USAspending.gov")]
+    subgraph sync ["Daily rake sync (Heroku Scheduler)"]
+        S1["AwardSync<br/>search API: spending_by_award"]
+        S2["EndDateSync<br/>bulk CSV downloads:<br/>potential end dates, parent companies"]
+    end
+    DB[("Postgres<br/>agencies, recipients,<br/>awards, sync_runs")]
+    MCP["/mcp<br/>4 read-only MCP tools<br/>(stateless Streamable HTTP, JSON)"]
+    AI["AI client<br/>Claude, ChatGPT, Cursor"]
 
-* Database creation
+    USA --> S1 --> DB
+    USA --> S2 --> DB
+    DB --> MCP
+    AI -- "JSON-RPC over HTTP POST" --> MCP
+```
 
-* Database initialization
+**Hard rule: tool calls never hit USAspending live.** They read only from
+Postgres, so every call returns well under Heroku's 30-second router timeout
+and keeps working even when USAspending is slow or rate-limiting us. Every
+response includes `data_freshness` (the time of the last successful sync).
 
-* How to run the test suite
+The sync runs once a day: the last 7 days of awards (the window overlaps so
+late reports get picked up), then one bulk download that fills potential end
+dates and parent companies. Requests to USAspending are strictly sequential.
+`GET /health/data` returns 503 if the last successful award sync is more than
+36 hours old.
 
-* Services (job queues, cache servers, search engines, etc.)
+## Tools
 
-* Deployment instructions
+| Tool | What it does |
+|---|---|
+| `search_awards` | Search awards by keyword, agency, NAICS code, state, and minimum amount, filtered by signing date (default last 90 days, up to 10 years). |
+| `recent_awards` | Contracts signed in the last N days at an agency, plus a per-company summary: who just won work and may be staffing up. |
+| `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal). |
+| `company_profile` | One company's totals, top agencies and NAICS codes, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
 
-* ...
+Results are capped at 50 per call (default 25). Inputs are validated against
+closed JSON schemas, so bad input comes back as a readable tool error.
+
+## Connect
+
+<!-- PROD_URL: replace https://YOUR-APP.herokuapp.com once the M10 deploy is live -->
+Server URL: `https://YOUR-APP.herokuapp.com/mcp`
+
+- **Claude.ai / Claude Desktop:** Settings, Connectors, Add custom connector,
+  then paste the server URL.
+- **Claude Code:**
+  ```sh
+  claude mcp add --transport http fedcontracts https://YOUR-APP.herokuapp.com/mcp
+  ```
+- **MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose
+  Streamable HTTP, and paste the server URL.
+- **curl:**
+  ```sh
+  curl -s https://YOUR-APP.herokuapp.com/mcp \
+    -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+  ```
+
+The endpoint is stateless: no sessions, no SSE streams. Each IP is limited to
+60 requests a minute.
+
+## Example prompts
+
+1. "What's the status of the USCIS DID(IT) contract, and is a recompete coming?"
+2. "Which big VA contracts are likely up for recompete in the next 6 months?"
+3. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
+4. "Who won VA IT contracts in the last month, and who might be staffing up?"
+5. "Profile Excella's federal work: agencies, totals, and trend."
+6. "Which companies won DHS software or cloud contracts this quarter?"
+
+**What the answers show.** In testing, Claude chained the tools without being
+told which ones to use. For DID(IT) II (USCIS agile development, ended
+2026-10-15) it found no follow-on by name. It did find three USCIS ODOS 3.1
+task orders signed a month earlier, about $51.5M in total, and flagged them as
+a possible but unconfirmed home for the work. For DGIB it found Accenture
+Federal's follow-on order and correctly labeled it `options_remaining`. Its
+current period ends 2026-12-29, but an option year runs to 2027-12-29, so the
+next event is more likely an option renewal than a recompete. On recent awards
+it told software license resales apart from services contracts that actually
+mean hiring.
+
+## Data caveats
+
+- **Prime awards only.** Subcontractors, who do much of the hiring on large
+  programs, are not included.
+- **IT and software only:** NAICS 541511, 541512, 541513, 541519, and 518210
+  (override with `SYNC_NAICS`). Only contracts with activity in about the last
+  two years are stored.
+- **DoD lags about 90 days.** Department of Defense data publishes late, so
+  recent DoD awards are sparse. Civilian agencies (DHS, VA, HHS, Treasury) are
+  better for demos.
+- **Option and recompete labels.** The current end date often isn't the real
+  end. `expiring_contracts` compares it with the potential end date (all
+  options exercised) from bulk downloads. `final_period` means the last
+  possible end date falls in the window, `options_remaining` means it can
+  still be extended, and `unknown` means the end-date sync hasn't covered that
+  award yet.
+- **Synced daily.** Data is as fresh as the last sync. Check `data_freshness`
+  in each response.
+- **Search caveats.** Descriptions come from USAspending and are often short.
+  Company names match on the legal name, so acronyms like "GDIT" usually
+  won't match.
+
+## Local development
+
+You need Ruby 3.3.14 and PostgreSQL.
+
+```sh
+bundle install
+bin/rails db:prepare
+DAYS=30 bin/rails sync:backfill   # small local dataset, about 3.3k awards
+bin/rails server                  # MCP at http://localhost:3000/mcp
+```
+
+[`onboard.md`](onboard.md) covers the full backfill, sync tasks, config vars
+(`MCP_ALLOWED_HOSTS`, `MCP_BEARER_TOKEN`, `MCP_RATE_LIMIT_PER_MINUTE`), and a
+repo map. [`CLAUDE.md`](CLAUDE.md) is the build spec.
+
+## Testing
+
+```sh
+bundle exec rspec
+```
+
+- Real HTTP is blocked in tests (WebMock). USAspending responses are replayed
+  from recorded VCR cassettes in `spec/cassettes/`.
+- Query objects run against a FactoryBot dataset modeled on real contracts
+  ([`examples.md`](examples.md)).
+- Request specs cover the MCP protocol end to end: `initialize`, `tools/list`,
+  `tools/call` for each tool, bad input, auth, host checks, and rate limits.
+- GitHub Actions runs RSpec against Postgres, plus RuboCop, Brakeman, and
+  bundler-audit.
+
+## Stack
+
+Ruby 3.3, Rails 8.1 (API-only), PostgreSQL with `pg_trgm` for fuzzy matching,
+`mcp` gem 1.11 (official Streamable HTTP transport, stateless JSON mode),
+Faraday with retries, rack-attack, and RSpec, WebMock, VCR, and FactoryBot.
+It is hosted on Heroku (web dyno, Heroku Postgres, Heroku Scheduler).
+
+## Screenshots
+
+Landing page, showing the connection guide, tools, and live pipeline status:
+
+![Landing page, light mode](docs/images/m9-landing-light.png)
+
+Dark mode, mobile width:
+
+<img src="docs/images/m9-landing-dark-mobile.png" alt="Landing page, dark mode on mobile" width="360">
+
+<!-- CLAUDE_SCREENSHOT: capture Claude using the tools against the production URL after deploy -->
+_Screenshot of Claude using the tools: coming after the production deploy._
+
+---
+
+Data from [USAspending.gov](https://www.usaspending.gov). Not affiliated with
+the U.S. government.
