@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-11-28_
 
 ## Current milestone
 
-**Milestone 9** — done. Next: Milestone 10 (deploy; needs Adam for account steps).
+**Milestone 10** — done (live at https://fedcontracts.adamfreemer.com/mcp). Two dashboard steps left for Adam: Scheduler job and uptime monitor. M11 README drafted.
 
 ## Milestones
 
@@ -20,18 +20,17 @@ _Last updated: 2026-11-27_
 | 7 | Remaining three tools | done |
 | 8 | rack-attack, input clamping, error handling | done |
 | 9 | Landing page | done |
-| 10 | Heroku deploy, backfill, scheduler, prod smoke test | not started |
-| 11 | README, diagram, example prompts, screenshots | not started |
+| 10 | Heroku deploy, backfill, scheduler, prod smoke test | done (Scheduler job + uptime monitor: Adam, dashboard) |
+| 11 | README, diagram, example prompts, screenshots | drafted (Claude screenshot pending) |
 | 12 | Publish to MCP registry | not started |
 
 ## Next step
 
-Milestone 10: Heroku deploy. Checklist:
-- `Procfile` (web + release per spec); `ruby file: ".ruby-version"` in Gemfile so the buildpack uses 3.3.14 (risk 5).
-- Production `config.hosts` from `MCP_ALLOWED_HOSTS` (the landing page reflects the Host header; escaped, but restrict it anyway). Confirm `request.base_url` is https behind Heroku's router.
-- Adam: create app (Basic dyno or higher, Essential-0 Postgres), set config vars (`RAILS_MASTER_KEY`, `MCP_ALLOWED_HOSTS`), add Heroku Scheduler job `bundle exec rake sync:incremental` daily ~10:00 UTC, sign up an uptime monitor on `/health/data`.
-- First deploy: `heroku run rake sync:backfill` (awards ~16 min, then 25 bulk end-date downloads ~35 min). A one-off dyno is fine for that; watch Essential-0 storage (~110k awards with raw jsonb).
-- Smoke test: `/`, `/health/data`, MCP Inspector against the prod URL, a headless Claude run.
+- Adam: Heroku Scheduler job `bundle exec rake sync:incremental`, daily 10:00 UTC, Basic dyno. Uptime monitor (HTTP or keyword `"status":"ok"`) on `https://fedcontracts.adamfreemer.com/health/data`, 5 min.
+- After the first scheduled run: confirm a `scheduler.*` dyno in the logs and a new succeeded award + end-date run on `/health/data`.
+- M11: capture a "Claude using the tools" screenshot (Claude.ai custom connector against prod; also verifies the connector steps in the README), retake the landing-page screenshots with production numbers.
+- M12: MCP registry. Namespace choice: `io.github.adamfreemer/fedcontracts` or `com.adamfreemer/fedcontracts` (DNS-verified; DNS is on Vercel).
+- Portfolio section on adamfreemer.com (separate repo, Vercel) linking to the server and repo.
 
 ## Blockers
 
@@ -43,7 +42,7 @@ None.
 2. **Recipient upsert key can be null.** Resolved in schema: non-null unique `recipient_key` (USAspending ID, else normalized name). The mapper (M3) owns the normalization.
 3. **Agency key — resolved at M3.** `Awarding Agency Code` is the toptier code (e.g. `070` = DHS). The API does not return abbreviations, so "DHS"-style matching needs `/api/v2/references/toptier_agencies/` in the sync (M4).
 4. **`mcp` gem — resolved at M6.** 1.11's `StreamableHTTPTransport` supports `stateless: true` + `enable_json_response: true`; mounted directly as a Rack app. Argument validation against the input schema is built in (tool-level `isError`); unexpected exceptions become a generic JSON-RPC error with no message (CWE-209), reported via `exception_reporter`.
-5. **Heroku Ruby version.** No `ruby` directive in the Gemfile, so `Gemfile.lock` has no `RUBY VERSION`. Confirm at M10 that the Heroku buildpack picks up 3.3.14 (add `ruby file: ".ruby-version"` if not).
+5. **Heroku Ruby version — resolved at M10.** `ruby file: ".ruby-version"` in the Gemfile; the buildpack uses 3.3.14.
 6. **Descriptions are truncated to 250 chars** by the search API. Keyword search only sees that prefix. Acceptable for v1; mention it in the `search_awards` description.
 7. **Paging cap — handled at M4.** Page-based paging fails with 422 past 50,000 results. The sync uses 30-day windows with `date_type: "action_date"`, which partition exactly (12 monthly counts summed to the 365-day total of 53,914; largest window ~7.7k).
 8. **DoD has no recent data.** The 30-day local backfill had 0 DoD awards (90-day publication delay). Demo prompts should use civilian agencies (DHS, HHS, VA, Treasury), and tool descriptions must state the DoD delay.
@@ -98,3 +97,6 @@ None.
 - 2026-11-27: Not re-architecting the award sync onto bulk downloads for v1. Checked first: CSV descriptions are identical to the search API's (my M3 "truncated at 250" was from a 10-row sample; ~1.5% of descriptions are exactly 250, max is 2,200). The CSV has no USAspending recipient ID (would force re-keying recipients by UEI). Its extra fields (latest action date, total value with options, set-aside/small-business flags, parent award) would be new tool features. Candidate for v1.1.
 - 2026-11-27: M9 built by a background agent in an isolated worktree (separate test DB, port 3002), reviewed and fast-forward merged. `PagesController < ActionController::Base` + ERB + inline CSS, no JS framework or external assets. Tool summaries render from `McpEndpoint::TOOLS`; status panel from `DataHealth#report` / `#recent_runs` (no error text). `/` throttled 60/min/IP.
 - 2026-11-27: `EndDateSync` retries a failed window download once, then continues and marks the run failed with `details.failed_windows` (the 2-year fill hit one "An error occurred." from USAspending and aborted before this). Dropped connections still stop the run at once.
+- 2026-11-28: M10 deploy. Heroku app `fedcontracts` (us), Basic web dyno (Heroku defaulted to Eco, which sleeps), Essential-0 Postgres, Scheduler add-on. Custom domain `fedcontracts.adamfreemer.com`: CNAME in Vercel DNS (adamfreemer.com's nameservers) to the herokudns target, ACM (Let's Encrypt) certificate. DNS only, no traffic through Vercel. `config.hosts` and the MCP transport share `MCP_ALLOWED_HOSTS` (both hostnames); `/up` exempt.
+- 2026-11-28: Production backfill in a detached one-off dyno (`heroku run:detached`): awards 14 min (101,925 upserted, 17 skipped), bulk end dates 40 min (101,921 updated, 8,415 parents, 0 failed windows, 4 unchecked). No throttling from USAspending on Heroku's IP. Headless Claude run against prod passed (VA recompetes + Accenture Federal profile).
+- 2026-11-28: DID(IT) removed from public-facing examples (landing page prompts, search_awards description). Still in README.md and examples.md pending Adam's call.
