@@ -6,7 +6,7 @@ module Tools
       Search federal IT/software contract awards signed in the last N days (default 90),
       newest first. The window filters on signing date, so to find a long-running contract
       by name (signed years ago, still active) set days up to 3650. Use it to answer "who won what" questions, e.g. "Which companies won DHS
-      cloud contracts this quarter?" or "Find awards mentioning DID(IT) at USCIS".
+      cloud contracts this quarter?" or "Find awards mentioning Login.gov at GSA".
 
       Filters (all optional, combined with AND):
       - keyword: case-insensitive substring of the award description. Descriptions are
