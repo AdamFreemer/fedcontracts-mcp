@@ -10,7 +10,11 @@ module Tools
 
       Filters (all optional, combined with AND):
       - keyword: case-insensitive substring of the award description. Descriptions are
-        truncated by USAspending to ~250 characters, so prefer distinctive words.
+        short and written by contracting officers: they name the program or mission
+        ("VA.gov platform", "modernization", "DevSecOps"), almost never languages or
+        frameworks ("Ruby", "React" find little or nothing). For software development
+        work, filter naics_code "541511" (custom computer programming; 541512 is systems
+        design/integration) and work from the winning companies instead.
       - agency: abbreviation (DHS, VA, HHS), sub-agency acronym (USCIS, FEMA, CMS, IRS),
         or a name fragment of 4+ characters ("Homeland", "Veterans"). The response lists
         matched_agencies so you can confirm how it was interpreted.
