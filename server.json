@@ -3,7 +3,7 @@
   "name": "com.adamfreemer/fedcontracts",
   "title": "Fed Contracts",
   "description": "Federal IT contract awards from USAspending.gov: recent wins, recompetes, company profiles.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://fedcontracts.adamfreemer.com/",
   "repository": {
     "url": "https://github.com/AdamFreemer/fedcontracts-mcp",

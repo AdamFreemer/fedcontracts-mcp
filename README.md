@@ -53,8 +53,16 @@ dates and parent companies. Requests to USAspending are strictly sequential.
 | `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal). |
 | `company_profile` | One company's totals, top agencies and NAICS codes, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
 
-Results are capped at 50 per call (default 25). Inputs are validated against
-closed JSON schemas, so bad input comes back as a readable tool error.
+Results are capped at 50 per call (default 25); `search_awards` pages past that
+with `offset` / `next_offset`. Inputs are validated against closed JSON schemas,
+so bad input comes back as a readable tool error.
+
+**Search tip:** contract descriptions name programs and missions ("VA.gov
+platform", "modernization"), almost never languages or frameworks. To find
+software development work, filter by NAICS instead of tech keywords: `541511`
+(custom programming), `541512` (systems design and integration), or the prefix
+`54151` for both plus other computer services. Then work from the winning
+companies. The tool descriptions tell AI clients the same thing.
 
 ## Connect
 

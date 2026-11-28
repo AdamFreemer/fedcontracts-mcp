@@ -59,6 +59,14 @@ RSpec.describe "MCP endpoint", type: :request do
       expect(sc).to include("total_count" => 4, "returned" => 1)
     end
 
+    it "pages with offset and reports next_offset until the last page" do
+      first = call_tool("search_awards", { limit: 3 })["structuredContent"]
+      expect(first).to include("offset" => 0, "next_offset" => 3)
+      last = call_tool("search_awards", { limit: 3, offset: 3 })["structuredContent"]
+      expect(last).to include("returned" => 1, "offset" => 3, "next_offset" => nil)
+      expect(last["awards"].first["piid"]).not_to eq(first["awards"].first["piid"])
+    end
+
     it "returns an empty result, not an error, when nothing matches" do
       result = call_tool("search_awards", { keyword: "no such thing" })
       expect(result["isError"]).to be(false)

@@ -43,4 +43,18 @@ RSpec.describe AwardSearch do
     expect(result.awards.size).to eq(2)
     expect(result.total_count).to eq(4)
   end
+
+  it "matches NAICS as a prefix" do
+    expect(search(naics_code: "54151").total_count).to eq(4)
+    expect(search(naics_code: "541511").awards).to eq([ data[:va_platform] ])
+    expect(search(naics_code: "518", days: 365).awards).to eq([ data[:fema_cloud] ])
+    expect(search(naics_code: "5182100").awards).to be_empty
+  end
+
+  it "pages with offset in the same order" do
+    all = search.awards
+    expect(search(limit: 2, offset: 2).awards).to eq(all[2, 2])
+    expect(search(offset: 10).awards).to be_empty
+    expect(search(offset: 10).total_count).to eq(4)
+  end
 end

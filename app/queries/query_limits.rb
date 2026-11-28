@@ -4,11 +4,16 @@ module QueryLimits
   DEFAULT_LIMIT = 25
   MAX_LIMIT = 50
   MAX_DAYS = 3650
+  MAX_OFFSET = 10_000
 
   module_function
 
   def limit(value)
     Integer(value || DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
+  end
+
+  def offset(value)
+    Integer(value || 0).clamp(0, MAX_OFFSET)
   end
 
   def days(value, default:)
