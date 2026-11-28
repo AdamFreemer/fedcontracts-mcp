@@ -169,8 +169,10 @@ Dark mode, mobile width:
 
 <img src="docs/images/m9-landing-dark-mobile.png" alt="Landing page, dark mode on mobile" width="360">
 
-<!-- CLAUDE_SCREENSHOT: capture Claude using the tools against the production URL after deploy -->
-_Screenshot of Claude using the tools: coming after the production deploy._
+Claude.ai with the connector, asked "Which large VA IT contracts are likely up
+for recompete in the next 6 months, and who holds them?":
+
+<img src="docs/images/claude-va-recompetes.png" alt="Claude.ai answering a VA recompete question with the Fed Contracts connector: tool calls, a table of final-period contracts with incumbents, and caveats" width="600">
 
 ---
 

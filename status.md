@@ -4,7 +4,7 @@ _Last updated: 2026-11-28_
 
 ## Current milestone
 
-**Milestone 10** — done (live at https://fedcontracts.adamfreemer.com/mcp). Two dashboard steps left for Adam: Scheduler job and uptime monitor. M11 README drafted.
+**Milestone 10** — done (live at https://fedcontracts.adamfreemer.com/mcp). Two dashboard steps left for Adam: Scheduler job and uptime monitor. M11 done.
 
 ## Milestones
 
@@ -21,14 +21,14 @@ _Last updated: 2026-11-28_
 | 8 | rack-attack, input clamping, error handling | done |
 | 9 | Landing page | done |
 | 10 | Heroku deploy, backfill, scheduler, prod smoke test | done (Scheduler job + uptime monitor: Adam, dashboard) |
-| 11 | README, diagram, example prompts, screenshots | drafted (Claude screenshot pending) |
+| 11 | README, diagram, example prompts, screenshots | done |
 | 12 | Publish to MCP registry | not started |
 
 ## Next step
 
 - Adam: Heroku Scheduler job `bundle exec rake sync:incremental`, daily 10:00 UTC, Basic dyno. Uptime monitor (HTTP or keyword `"status":"ok"`) on `https://fedcontracts.adamfreemer.com/health/data`, 5 min.
 - After the first scheduled run: confirm a `scheduler.*` dyno in the logs and a new succeeded award + end-date run on `/health/data`.
-- M11: capture a "Claude using the tools" screenshot (Claude.ai custom connector against prod; also verifies the connector steps in the README), retake the landing-page screenshots with production numbers.
+- Optional: retake the landing-page screenshots with production numbers.
 - M12: MCP registry. Namespace choice: `io.github.adamfreemer/fedcontracts` or `com.adamfreemer/fedcontracts` (DNS-verified; DNS is on Vercel).
 - Portfolio section on adamfreemer.com (separate repo, Vercel) linking to the server and repo.
 
@@ -100,3 +100,4 @@ None.
 - 2026-11-28: M10 deploy. Heroku app `fedcontracts` (us), Basic web dyno (Heroku defaulted to Eco, which sleeps), Essential-0 Postgres, Scheduler add-on. Custom domain `fedcontracts.adamfreemer.com`: CNAME in Vercel DNS (adamfreemer.com's nameservers) to the herokudns target, ACM (Let's Encrypt) certificate. DNS only, no traffic through Vercel. `config.hosts` and the MCP transport share `MCP_ALLOWED_HOSTS` (both hostnames); `/up` exempt.
 - 2026-11-28: Production backfill in a detached one-off dyno (`heroku run:detached`): awards 14 min (101,925 upserted, 17 skipped), bulk end dates 40 min (101,921 updated, 8,415 parents, 0 failed windows, 4 unchecked). No throttling from USAspending on Heroku's IP. Headless Claude run against prod passed (VA recompetes + Accenture Federal profile).
 - 2026-11-28: DID(IT) removed from public-facing examples (landing page prompts, search_awards description). Still in README.md and examples.md pending Adam's call.
+- 2026-11-28: M11 done. Claude.ai custom connector verified against prod: Plugins, Add, Custom connector; it auto-detects "No sign-in" and lists the tools as read-only (from our annotations). The connector icon falls back to adamfreemer.com's favicon. Claude.ai calls come from many Anthropic IPs (160.79.106.x), so the per-IP throttle doesn't lump all Claude.ai users into one bucket. README screenshot taken in an incognito chat so Claude.ai memory doesn't leak personal context.
