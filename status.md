@@ -22,14 +22,14 @@ _Last updated: 2026-11-28_
 | 9 | Landing page | done |
 | 10 | Heroku deploy, backfill, scheduler, prod smoke test | done (Scheduler job + uptime monitor: Adam, dashboard) |
 | 11 | README, diagram, example prompts, screenshots | done |
-| 12 | Publish to MCP registry | not started |
+| 12 | Publish to MCP registry | done (`com.adamfreemer/fedcontracts` 0.1.0) |
 
 ## Next step
 
 - Adam: Heroku Scheduler job `bundle exec rake sync:incremental`, daily 10:00 UTC, Basic dyno. Uptime monitor (HTTP or keyword `"status":"ok"`) on `https://fedcontracts.adamfreemer.com/health/data`, 5 min.
 - After the first scheduled run: confirm a `scheduler.*` dyno in the logs and a new succeeded award + end-date run on `/health/data`.
 - Optional: retake the landing-page screenshots with production numbers.
-- M12: MCP registry. Namespace choice: `io.github.adamfreemer/fedcontracts` or `com.adamfreemer/fedcontracts` (DNS-verified; DNS is on Vercel).
+- Registry updates: bump `version` in `server.json` (keep in sync with `Fedcontracts::VERSION`), then `mcp-publisher login dns --domain adamfreemer.com` (key in `~/.config/mcp-publisher/`, not in the repo) and `mcp-publisher publish`.
 - Portfolio section on adamfreemer.com (separate repo, Vercel) linking to the server and repo.
 
 ## Blockers
@@ -101,3 +101,5 @@ None.
 - 2026-11-28: Production backfill in a detached one-off dyno (`heroku run:detached`): awards 14 min (101,925 upserted, 17 skipped), bulk end dates 40 min (101,921 updated, 8,415 parents, 0 failed windows, 4 unchecked). No throttling from USAspending on Heroku's IP. Headless Claude run against prod passed (VA recompetes + Accenture Federal profile).
 - 2026-11-28: DID(IT) removed from public-facing examples (landing page prompts, search_awards description). Still in README.md and examples.md pending Adam's call.
 - 2026-11-28: M11 done. Claude.ai custom connector verified against prod: Plugins, Add, Custom connector; it auto-detects "No sign-in" and lists the tools as read-only (from our annotations). The connector icon falls back to adamfreemer.com's favicon. Claude.ai calls come from many Anthropic IPs (160.79.106.x), so the per-IP throttle doesn't lump all Claude.ai users into one bucket. README screenshot taken in an incognito chat so Claude.ai memory doesn't leak personal context.
+- 2026-11-28: M12 done. Published `com.adamfreemer/fedcontracts` 0.1.0 to registry.modelcontextprotocol.io (remote, streamable-http). Ownership by DNS: TXT `v=MCPv1; k=ed25519; p=...` on adamfreemer.com (Vercel DNS); the Ed25519 private key lives in `~/.config/mcp-publisher/adamfreemer-ed25519.pem` (0600), outside the repo. Losing it means generating a new key and replacing the TXT record.
+- 2026-11-28: Keyword search can't find tech stacks. Over 730 days: "Ruby" 0, "Rails" 5 (all false hits: GuardRails, cart rails, Dell VxRail), "digital services" 20, "software development" 90, "modernization" 393, vs. NAICS 541511 (custom programming) >= $1M: 1,356. Claude.ai found the right Rails shops (Oddball, Ad Hoc, Agile Six, Steampunk) by going through company names. v2 idea: a work-type / "digital services firms" view so clients don't rely on description keywords.

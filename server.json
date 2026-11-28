@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.adamfreemer/fedcontracts",
+  "title": "Fed Contracts",
+  "description": "Federal IT contract awards from USAspending.gov: recent wins, recompetes, company profiles.",
+  "version": "0.1.0",
+  "websiteUrl": "https://fedcontracts.adamfreemer.com/",
+  "repository": {
+    "url": "https://github.com/AdamFreemer/fedcontracts-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://fedcontracts.adamfreemer.com/mcp"
+    }
+  ]
+}
