@@ -58,20 +58,19 @@ closed JSON schemas, so bad input comes back as a readable tool error.
 
 ## Connect
 
-<!-- PROD_URL: replace https://YOUR-APP.herokuapp.com once the M10 deploy is live -->
-Server URL: `https://YOUR-APP.herokuapp.com/mcp`
+Server URL: `https://fedcontracts-c45e7798b918.herokuapp.com/mcp`
 
 - **Claude.ai / Claude Desktop:** Settings, Connectors, Add custom connector,
   then paste the server URL.
 - **Claude Code:**
   ```sh
-  claude mcp add --transport http fedcontracts https://YOUR-APP.herokuapp.com/mcp
+  claude mcp add --transport http fedcontracts https://fedcontracts-c45e7798b918.herokuapp.com/mcp
   ```
 - **MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose
   Streamable HTTP, and paste the server URL.
 - **curl:**
   ```sh
-  curl -s https://YOUR-APP.herokuapp.com/mcp \
+  curl -s https://fedcontracts-c45e7798b918.herokuapp.com/mcp \
     -H 'Content-Type: application/json' \
     -H 'Accept: application/json, text/event-stream' \
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
