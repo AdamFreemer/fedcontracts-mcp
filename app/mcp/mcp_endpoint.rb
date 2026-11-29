@@ -9,15 +9,22 @@ class McpEndpoint
             Tools::OpenOpportunities ].freeze
 
   INSTRUCTIONS = <<~TEXT.freeze
-    Federal contract awards from USAspending.gov, focused on IT and software
-    (NAICS 541511, 541512, 541513, 541519, 518210). Use it to find who is winning
-    government tech work, which agencies are buying, and which contracts are
-    ending soon: signals for hiring, teaming, and market research. Data is
-    synced daily from USAspending into this server's database and covers prime
-    contracts with activity in about the last 2 years; every response includes
-    data_freshness. Department of Defense data publishes with a ~90 day delay, so
-    recent DoD activity is sparse. Prime contracts only: subcontractors, who do
-    much of the hiring on large programs, are not included.
+    Federal contract awards from USAspending.gov and open contract opportunities
+    from SAM.gov, focused on IT and software (NAICS 541511, 541512, 541513, 541519,
+    518210). Use it to find who is winning government tech work, which agencies are
+    buying, which contracts are ending soon and may be recompeted, and which notices
+    are open now to replace them and who holds that work today: signals for hiring,
+    teaming, and market research. Data is synced daily into this server's database
+    (tool calls never hit the source APIs live) and covers prime contracts with
+    activity in about the last 2 years; every response includes data_freshness.
+    Department of Defense awards publish with a ~90 day delay, so recent DoD award
+    activity is sparse (DoD opportunities are current). Prime contracts only:
+    subcontractors, who do much of the hiring on large programs, are not included.
+
+    These tools name the companies, not their job openings. To go from a winning or
+    incumbent company to its open roles, pair this with a job-search connector (such
+    as Indeed, ZipRecruiter, or LinkedIn) and search that company by name: this
+    server finds the companies, that one finds who they are hiring.
   TEXT
 
   # Bodies here are small JSON-RPC calls; reject anything bigger early.

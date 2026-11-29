@@ -71,7 +71,7 @@ RSpec.describe OpenOpportunities do
       expect(item.candidates.first.confidence).to eq("sole_incumbent")
     end
 
-    it "ranks a large pool by title similarity and flags strong matches" do
+    it "ranks a large pool by title similarity and labels a close match" do
       create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "generic services", end_date: today + 150)
       match = incumbent(desc: "Clinical monitoring and intervention software platform", ends: today + 150)
       opp = create(:opportunity, agency_cgac: "036", naics_code: "541512",
@@ -79,7 +79,7 @@ RSpec.describe OpenOpportunities do
 
       item = run(agency: "VA", naics_code: "541512").items.find { |i| i.opportunity == opp }
       expect(item.candidates.first.award).to eq(match)
-      expect(item.candidates.first.confidence).to eq("strong_title_match")
+      expect(item.candidates.first.confidence).to eq("close_title_match")
     end
 
     it "returns no candidate when a large pool has no title match" do

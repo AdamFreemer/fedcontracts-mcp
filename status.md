@@ -55,7 +55,19 @@ Step 2 (the product — done, not yet deployed):
 
 Shipped 2026-11-29 as **0.3.0**: deployed to Heroku (v15, prod migrations ran), prod backfilled (3,199 notices), `/health/data` reports the opportunity sync, README + diagram updated, registry republished (`com.adamfreemer/fedcontracts@0.3.0`). Prod verified: 5 tools live, `open_opportunities` returning real notices with incumbent candidates. Registry `description` trimmed to 99 chars (registry caps it at 100).
 
-**Only remaining step (Adam, Heroku dashboard):** add a daily Scheduler job `bundle exec rake sync:opportunities` at ~10:30 UTC (offset from the 10:00 award sync so the one-off dynos don't overlap). Without it, opportunities go stale ~36h after the backfill. `/health/data` tracks it but does not 503 on it (award freshness alone gates the uptime monitor).
+Scheduler job added (Adam, 2026-11-29): daily `bundle exec rake sync:opportunities` at 10:30 UTC, alongside the 10:00 award sync. Pipeline fully autonomous.
+
+### Post-launch QA fixes (2026-11-29, from an independent Claude eval of the live tools)
+
+An independent Claude, using the deployed tools, wrote a findings report. Acted on the honesty-critical ones:
+
+- **`related_opportunities` brought to parity with `open_opportunities`.** It had no similarity floor, no exposed score, and no dedup, so `expiring_contracts` attached weak, repeated notices ("same 3 Secret Service video notices on a Salesforce renewal"). Now: floor at 0.2, exposes `title_similarity` + a `confidence` band, collapses reposts of one notice (same title, different notice_id), returns empty when nothing clears the floor.
+- **Confidence labels recalibrated.** "strong_title_match" fired at a 0.3 trigram, overselling. Renamed to `close_title_match` (>=0.35, where genuine matches land) / `weak_title_match` (0.2-0.35); floor raised 0.15 -> 0.2 (0.15 admitted near-random overlaps like janitorial-vs-clinical at 0.18). `sole_incumbent` / `shortlist_of_N` unchanged.
+- **Docs the AI reads** (tool `description` blocks + server `instructions`, not README/page): updated to the real confidence values and a job-search pairing hint (pair with Indeed/ZipRecruiter/LinkedIn connectors — this server names companies, those find openings).
+
+Verified not-a-bug: `option_status` discriminates in prod (12,355 final_period vs 4,193 options_remaining); the eval's "all final_period" was a window-skewed sample.
+
+Deliberately not done: a `company_jobs` tool (the job-connector ecosystem — official LinkedIn, Indeed, ZipRecruiter, dozens of community ones — already covers it; out of this server's lane) and a DoD announcements source (SAM already covers DoD opportunities; war.gov RSS is weak/fragile). Deferred post-Monday: services-as-default `work_type`, a compact output mode, signing-date-vs-obligation trend in `company_profile`.
 
 ## Blockers
 

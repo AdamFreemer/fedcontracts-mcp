@@ -38,9 +38,10 @@ module Tools
       as common for services (31%) as for products (32%), so one offer on a services award
       does suggest thin competition.
 
-      Each contract carries related_opportunities: open SAM.gov notices in the same agency and NAICS
-      that may be its follow-on (same fuzzy match as open_opportunities, from the contract's side;
-      candidates, not certainties). Empty when none are open.
+      Each contract carries related_opportunities: open SAM.gov notices in the same agency and NAICS that
+      may be its follow-on, each with a title_similarity and a confidence (close_title_match / weak_title_match),
+      filtered to notices that clear a similarity floor and de-duplicated across reposts. Same fuzzy match as
+      open_opportunities, from the contract's side; candidates, not certainties. Empty when nothing qualifies.
     TEXT
     input_schema(
       type: "object",
@@ -69,7 +70,7 @@ module Tools
       return unmatched_agency(agency) if agency.present? && result.matched_agencies.empty?
 
       contracts = result.items.map do |item|
-        related = RelatedOpportunities.for(item.award).map { |opp| related_opportunity_json(opp) }
+        related = RelatedOpportunities.for(item.award).map { |rel| related_opportunity_json(rel) }
         award_json(item.award).merge(option_status: item.status, final_end_date: item.final_end_date&.iso8601,
                                      related_opportunities: related)
       end

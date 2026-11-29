@@ -79,13 +79,17 @@ module Tools
         }
       end
 
-      # Compact view of an open opportunity for embedding in an award's response.
-      def related_opportunity_json(opp)
+      # Compact view of a related open opportunity for embedding in an award's
+      # response. Takes a RelatedOpportunities::Related (notice + score + band).
+      def related_opportunity_json(related)
+        opp = related.opportunity
         {
           notice_id: opp.notice_id,
           title: opp.title,
           notice_type: opp.notice_type,
           response_deadline: opp.response_deadline&.iso8601,
+          title_similarity: related.similarity,
+          confidence: related.confidence,
           sam_url: opp.ui_link
         }
       end

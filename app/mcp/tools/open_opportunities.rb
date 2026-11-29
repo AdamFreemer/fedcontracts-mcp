@@ -8,16 +8,20 @@ module Tools
       may be a follow-on to. This is the forward-looking companion to expiring_contracts: that tool
       shows contracts ending; this one shows the notices that may replace them, and who holds the work now.
 
-      Each opportunity carries up to 3 likely_incumbents. The follow-on link is fuzzy by design:
-      a recompete is issued under a NEW solicitation number, so it can never be matched exactly to the
-      contract it replaces. Candidates are the awards in the SAME agency and NAICS whose contract ends
-      within ~18 months, ranked by how closely the notice title matches the award's description. Each has a
-      confidence:
-      - sole_incumbent: the only contract in that agency and NAICS ending in the window. Strong.
-      - one_of_N: one of N such contracts. Treat as a shortlist, not an answer.
-      Candidates are candidates, never certainties: same agency and NAICS can surface an unrelated company.
-      When it matters, confirm from the notice text (the description field, or sam_url for the full notice,
-      which often names the incumbent or predecessor contract) or a quick web search before stating who holds it.
+      Each opportunity carries up to 3 likely_incumbents, each with a title_similarity (0-1, the pg_trgm
+      overlap of the notice title and the award description) and a confidence. The follow-on link is fuzzy by
+      design: a recompete is issued under a NEW solicitation number, so it can never be matched exactly to the
+      contract it replaces. Candidates are awards in the SAME agency and NAICS whose contract ends within ~18
+      months. Confidence:
+      - sole_incumbent: the only such contract ending in the window. The strongest case.
+      - shortlist_of_N: one of N (N<=5) such contracts. A short list to check, not an answer.
+      - close_title_match: in a large pool, the notice title matches this award at 0.35+. Plausible.
+      - weak_title_match: a loose title overlap (0.2-0.35). A lead to verify, nothing more.
+      When a large pool has no title match at all, no incumbent is returned (better than a guess).
+      Candidates are candidates, never certainties: same agency and NAICS can surface an unrelated company, and
+      title_similarity is lexical, not semantic. When it matters, confirm from the notice text (the description
+      field, or sam_url for the full notice, which often names the incumbent or predecessor contract) or a quick
+      web search before stating who holds the work.
 
       Defaults to forward-looking notice types (sources sought, presolicitation, solicitation, combined
       synopsis). The GSA Multiple Award Schedule vehicle is excluded (it is a standing vehicle, not a

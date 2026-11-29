@@ -11,8 +11,12 @@ class OpenOpportunities
   CANDIDATE_WINDOW_DAYS = 548  # ~18 months: a recompete is floated well before the incumbent ends
   MAX_CANDIDATES = 3
   # Title-match bands (pg_trgm similarity of notice title vs award description).
-  STRONG_SIMILARITY = 0.3
-  MODERATE_SIMILARITY = 0.15
+  # Calibrated against real data: genuinely on-topic matches land ~0.35+ (e.g. a
+  # "Clinical Monitoring Software" notice vs its incumbent at 0.41); 0.2-0.35 is a
+  # loose lexical overlap, not a confident link; below 0.2 is near-random noise
+  # (an unrelated title still shares common trigrams) and is dropped.
+  CLOSE_SIMILARITY = 0.35
+  MODERATE_SIMILARITY = 0.2
   # When this few contracts in the agency+NAICS end in the window, the pool itself is
   # a usable shortlist. Above it (e.g. VA with 1,000+), only real title matches qualify.
   SHORTLIST_MAX = 5
@@ -142,15 +146,22 @@ class OpenOpportunities
                   confidence: confidence(total, similarity), reason: reason(award, total, similarity))
   end
 
-  def confidence(total, similarity)
+  # Confidence is deliberately modest: small pools are labelled by pool size (the
+  # pool itself is the evidence); large pools are labelled by title-match strength,
+  # never higher than the trigram score warrants.
+  def self.title_band(similarity)
+    similarity >= CLOSE_SIMILARITY ? "close_title_match" : "weak_title_match"
+  end
+
+  def self.confidence(total, similarity)
     if total <= SHORTLIST_MAX
       total == 1 ? "sole_incumbent" : "shortlist_of_#{total}"
-    elsif similarity >= STRONG_SIMILARITY
-      "strong_title_match"
     else
-      "possible_title_match"
+      title_band(similarity)
     end
   end
+
+  def confidence(total, similarity) = self.class.confidence(total, similarity)
 
   def reason(award, total, similarity)
     final_end = [ award.end_date, award.potential_end_date ].compact.max
@@ -159,9 +170,9 @@ class OpenOpportunities
       parts << (total == 1 ? "The only contract in this agency and NAICS ending in the window." \
                            : "One of #{total} such contracts ending in the window.")
     else
-      parts << "Best title match among #{total} contracts in this agency and NAICS ending in the window" \
-               "#{'; the notice title closely matches its description' if similarity >= STRONG_SIMILARITY}."
-      parts << "Confirm against the notice text (sam_url) or a quick search before relying on it."
+      strength = similarity >= CLOSE_SIMILARITY ? "a close title match" : "a loose title match"
+      parts << "#{strength.capitalize} among #{total} contracts in this agency and NAICS ending in the window."
+      parts << "Ranked by notice-title similarity only; confirm from the notice text (sam_url) or a quick search before relying on it."
     end
     parts.join(" ")
   end
