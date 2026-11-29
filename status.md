@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-11-29_
 
 ## Current milestone
 
@@ -31,7 +31,20 @@ _Last updated: 2026-11-28_
 - Optional: retake the landing-page screenshots with production numbers.
 - Registry updates: bump `version` in `server.json` (keep in sync with `Fedcontracts::VERSION`), then `mcp-publisher login dns --domain adamfreemer.com` (key in `~/.config/mcp-publisher/`, not in the repo) and `mcp-publisher publish`.
 - Portfolio section on adamfreemer.com (separate repo, Vercel) linking to the server and repo.
-- v2 capture layers (bulk-file capture fields, then SAM.gov opportunities): see [`docs/v2-capture.md`](docs/v2-capture.md).
+- v2 capture layers: Layer A done (v0.2.x). **Layer B in progress** — see [`docs/v2-capture.md`](docs/v2-capture.md) and the Layer B block below.
+
+### Layer B progress (SAM.gov opportunities)
+
+Step 0 probe (2026-11-29, against production awards + today's SAM bulk file):
+
+- SAM Contract Opportunities bulk CSV: 71k active notices, **3,199 in our IT NAICS**. Streams in ~16s (download + parse + upsert), **peak RSS 27 MB** on the 223 MB file. Runtime decided: **scheduler one-off, no dyno upgrade, no Lambda** (constant-memory stream; the file won't outgrow it).
+- **Exact `Sol#` matching is not the product.** 66% of IT notices match an award's `solicitation_number`, but **97.3% of matches are the single GSA MAS vehicle** (`47QSMD20R0001`); Sources Sought match 0% by nature (a recompete carries a new number). Keep exact match only as a de-noised enrichment footnote.
+- **The product is the fuzzy follow-on link.** Agency join is **exact via CGAC → `agencies.toptier_code`** (civilian + DoD 097 all align), leaving only the date window fuzzy. 477 early-signal notices (Sources Sought / Presol / Solicitation), **275 (58%) land on an agency+NAICS with a contract ending ≤18mo** — real incumbent candidates. Validated end-to-end in SQL (VA→Executive Information Systems, DHS→Guidehouse, etc.).
+- Caveat baked into Step 2 design: incumbents are **candidates with reasons, never certain** (a VA 541512 notice surfaced Draeger, a medical-device firm); favor Sources Sought / Presol / Solicitation and handle GSA MAS specially (it's vehicle noise, not a follow-on).
+
+Built so far (this commit): `opportunities` table + migration, `Opportunity` model, `Sam::BulkDownload` (streams the public CSV, pins the 47-col header, fails loudly on drift), `OpportunitySync` (NAICS filter, upsert on `notice_id`, own `sync_runs` kind — independent of the award pipeline so a failure never staled award data), `sync:opportunities` rake task. 12 new specs, full suite 199 green, RuboCop clean.
+
+Next: Step 2 — `open_opportunities` MCP tool (inputs agency/naics/set_aside/notice_type/due_within_days; returns notices + follow-on `likely_incumbent` candidates with match reasons) and `related_opportunities` on `expiring_contracts`. Then wire a daily Heroku Scheduler entry for `sync:opportunities`, add opportunity freshness to `/health/data`, backfill prod once, ship as 0.3.0 (with linking), deploy, registry republish.
 
 ## Blockers
 

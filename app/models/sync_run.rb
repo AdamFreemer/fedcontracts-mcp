@@ -1,5 +1,5 @@
 class SyncRun < ApplicationRecord
-  KINDS = %w[awards end_dates].freeze
+  KINDS = %w[awards end_dates opportunities].freeze
 
   enum :status, { running: "running", succeeded: "succeeded", failed: "failed" }, validate: true
 
@@ -8,6 +8,7 @@ class SyncRun < ApplicationRecord
 
   scope :awards, -> { where(kind: "awards") }
   scope :end_dates, -> { where(kind: "end_dates") }
+  scope :opportunities, -> { where(kind: "opportunities") }
 
   # Finish time of the most recent successful award sync, or nil if none has succeeded.
   def self.data_freshness

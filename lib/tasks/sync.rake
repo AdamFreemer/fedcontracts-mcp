@@ -36,4 +36,10 @@ namespace :sync do
   task end_dates: :environment do
     run_end_date_sync(Integer(ENV.fetch("DAYS", AwardSync::BACKFILL_DAYS)), stdout_logger)
   end
+
+  desc "Sync active contract opportunities from SAM.gov (streams the public bulk CSV, keeps our NAICS). Independent of the award sync."
+  task opportunities: :environment do
+    result = OpportunitySync.new(logger: stdout_logger).call
+    puts "Opportunities ##{result.sync_run.id} succeeded: #{result.upserted} upserted from #{result.seen} NAICS-matched rows"
+  end
 end

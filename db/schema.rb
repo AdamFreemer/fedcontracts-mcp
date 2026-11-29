@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -67,6 +67,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_030000) do
     t.index ["recipient_id"], name: "index_awards_on_recipient_id"
     t.index ["set_aside_code"], name: "index_awards_on_set_aside_code"
     t.index ["start_date"], name: "index_awards_on_start_date"
+  end
+
+  create_table "opportunities", force: :cascade do |t|
+    t.string "notice_id", null: false
+    t.string "solicitation_number"
+    t.text "title"
+    t.string "notice_type"
+    t.string "base_type"
+    t.datetime "posted_at"
+    t.datetime "response_deadline"
+    t.string "naics_code"
+    t.string "set_aside_code"
+    t.string "set_aside"
+    t.string "agency_cgac"
+    t.string "agency_name"
+    t.string "sub_tier"
+    t.string "award_number"
+    t.string "ui_link"
+    t.boolean "active"
+    t.date "archive_date"
+    t.jsonb "raw", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_cgac", "naics_code"], name: "index_opportunities_on_agency_cgac_and_naics_code"
+    t.index ["naics_code"], name: "index_opportunities_on_naics_code"
+    t.index ["notice_id"], name: "index_opportunities_on_notice_id", unique: true
+    t.index ["response_deadline"], name: "index_opportunities_on_response_deadline"
+    t.index ["solicitation_number"], name: "index_opportunities_on_solicitation_number"
   end
 
   create_table "recipients", force: :cascade do |t|
