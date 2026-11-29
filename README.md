@@ -48,10 +48,10 @@ dates and parent companies. Requests to USAspending are strictly sequential.
 
 | Tool | What it does |
 |---|---|
-| `search_awards` | Search awards by keyword, agency, NAICS code, state, and minimum amount, filtered by signing date (default last 90 days, up to 10 years). |
+| `search_awards` | Search awards by keyword, agency, NAICS code, state, minimum amount, set-aside, number of offers, and contract vehicle, filtered by signing date (default last 90 days, up to 10 years). |
 | `recent_awards` | Contracts signed in the last N days at an agency, plus a per-company summary: who just won work and may be staffing up. |
-| `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal). |
-| `company_profile` | One company's totals, top agencies and NAICS codes, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
+| `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal). Filters by set-aside, number of offers, and contract vehicle. |
+| `company_profile` | One company's totals, top agencies and NAICS codes, top contract vehicles, small-business set-aside share, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
 
 Results are capped at 50 per call (default 25); `search_awards` pages past that
 with `offset` / `next_offset`. Inputs are validated against closed JSON schemas,
@@ -128,6 +128,12 @@ software work at VA and searched their open roles by company name.
   possible end date falls in the window, `options_remaining` means it can
   still be extended, and `unknown` means the end-date sync hasn't covered that
   award yet.
+- **Set-aside, offers, and vehicle.** These come from the bulk downloads.
+  `set_aside` takes a code (`SBA`, `8A`, `SDVOSBC`, ...) or `small_business`
+  for any small-business set-aside. `max_offers` skips awards with no reported
+  offer count. `vehicle` matches the parent IDV PIID as a prefix. A null field
+  means not reported, not none. On task orders the set-aside is often recorded
+  on the parent vehicle, so a set-aside filter can miss orders.
 - **Synced daily.** Data is as fresh as the last sync. Check `data_freshness`
   in each response.
 - **Search caveats.** Descriptions come from USAspending and are often short.

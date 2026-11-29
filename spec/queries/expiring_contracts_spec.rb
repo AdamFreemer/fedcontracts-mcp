@@ -63,4 +63,11 @@ RSpec.describe ExpiringContracts do
     expect(result.awards.size).to eq(1)
     expect(result.total_count).to eq(5)
   end
+
+  it "filters by set-aside, max_offers, and vehicle" do
+    expect(expiring(set_aside: "small_business").awards).to eq([ data[:va_cms], data[:didit] ])
+    expect(expiring(max_offers: 1).awards).to eq([ data[:va_platform] ])
+    expect(expiring(vehicle: "47QTCA22").awards).to eq([ data[:didit] ])
+    expect(expiring(set_aside: "SBA", recompete_only: true).awards).to eq([ data[:didit] ])
+  end
 end

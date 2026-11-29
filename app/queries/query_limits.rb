@@ -5,6 +5,7 @@ module QueryLimits
   MAX_LIMIT = 50
   MAX_DAYS = 3650
   MAX_OFFSET = 10_000
+  MAX_OFFERS = 1_000
 
   module_function
 
@@ -14,6 +15,11 @@ module QueryLimits
 
   def offset(value)
     Integer(value || 0).clamp(0, MAX_OFFSET)
+  end
+
+  # Optional: nil stays nil (no filter).
+  def offers(value)
+    Integer(value).clamp(1, MAX_OFFERS) unless value.nil?
   end
 
   def days(value, default:)

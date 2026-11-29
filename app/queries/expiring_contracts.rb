@@ -6,6 +6,7 @@
 #   final_period       - the contract's last possible end falls in the window: likely recompete
 #   options_remaining  - the current period ends in the window but options can extend it: likely renewal
 #   unknown            - option status not loaded yet (the end-date sync has not covered this award)
+# set_aside, max_offers, and vehicle are CaptureFilter inputs.
 class ExpiringContracts
   DEFAULT_WITHIN_DAYS = 180
   STATUSES = %w[final_period options_remaining unknown].freeze
@@ -21,11 +22,13 @@ class ExpiringContracts
   EVENT_DATE_SQL = "CASE WHEN awards.end_date >= :today THEN awards.end_date ELSE awards.potential_end_date END".freeze
   FINAL_END_SQL = "GREATEST(awards.end_date, COALESCE(awards.potential_end_date, awards.end_date))".freeze
 
-  def initialize(agency: nil, within_days: nil, min_amount: nil, recompete_only: false, limit: nil, today: Date.current)
+  def initialize(agency: nil, within_days: nil, min_amount: nil, recompete_only: false,
+                 set_aside: nil, max_offers: nil, vehicle: nil, limit: nil, today: Date.current)
     @agency = AgencyFilter.new(agency)
     @within_days = QueryLimits.days(within_days, default: DEFAULT_WITHIN_DAYS)
     @min_amount = min_amount
     @recompete_only = recompete_only
+    @capture = CaptureFilter.new(set_aside:, max_offers:, vehicle:)
     @limit = QueryLimits.limit(limit)
     @today = today
   end
@@ -50,7 +53,7 @@ class ExpiringContracts
     scope = Award.where(end_date: window)
                  .or(Award.where(potential_end_date: window).where("awards.potential_end_date >= awards.end_date"))
     scope = scope.where(amount: BigDecimal(@min_amount.to_s)..) if @min_amount.present?
-    @agency.apply(scope)
+    @agency.apply(@capture.apply(scope))
   end
 
   def recompete_filter(scope)

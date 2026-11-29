@@ -23,6 +23,17 @@ module Tools
         code similar work differently (VA files much of its development under 541512).
       - state (place of performance, 2-letter), min_amount (USD obligated).
 
+      Capture filters (from USAspending bulk data): set_aside takes a set-aside code (SBA
+      total small business, 8A / 8AN 8(a), HZC HUBZone, SDVOSBC service-disabled veteran,
+      WOSB women-owned, NONE no set-aside) or small_business for any small-business code.
+      max_offers keeps awards that got at most that many offers (1 means a sole bidder).
+      vehicle matches the parent IDV PIID as a prefix, the contract vehicle an order sits
+      under (e.g. 47QTCA, a GSA vehicle prefix). In results, null means not reported, not
+      none: set-aside is often blank and offers_received is missing on many orders. On task
+      orders the set-aside is often recorded on the parent vehicle, not the order, so a
+      set_aside filter can miss orders; try vehicle instead. incumbent_small_business is the
+      contracting officer's size call for the winner.
+
       Dates: signed_date is when the award was signed; end_date is the current period of
       performance end; potential_end_date is the end if all options are exercised. Only
       prime contracts with activity in about the last 2 years are stored. Department of
@@ -41,6 +52,10 @@ module Tools
         naics_code: { type: "string", description: "NAICS code or prefix (2-6 digits), e.g. 541511 or 54151", pattern: "^[0-9]{2,6}$" },
         state: { type: "string", description: "2-letter place-of-performance state code, e.g. VA", pattern: "^[A-Za-z]{2}$" },
         min_amount: { type: "number", minimum: 0, description: "Minimum award amount in USD" },
+        set_aside: { type: "string", pattern: "^[A-Za-z0-9_]{1,20}$",
+                     description: "Set-aside code (SBA, 8A, 8AN, HZC, SDVOSBC, WOSB, NONE, ...) or small_business for any small-business set-aside" },
+        max_offers: { type: "integer", minimum: 1, maximum: 1000, description: "At most this many offers received (awards with no reported count are excluded)" },
+        vehicle: { type: "string", pattern: "^[A-Za-z0-9-]{2,50}$", description: "Parent IDV PIID or prefix, e.g. 47QTCA (the vehicle an order sits under)" },
         days: { type: "integer", minimum: 1, maximum: 3650, description: "Look back this many days by signed date (default 90)" },
         limit: { type: "integer", minimum: 1, maximum: 50, description: "Max awards to return (default 25)" },
         offset: { type: "integer", minimum: 0, maximum: 10_000, description: "Skip this many awards (paging; use next_offset from the previous response)" }
@@ -49,8 +64,10 @@ module Tools
     )
     annotations(read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false)
 
-    def self.call(keyword: nil, agency: nil, naics_code: nil, state: nil, min_amount: nil, days: nil, limit: nil, offset: nil, server_context: nil)
-      result = AwardSearch.new(keyword:, agency:, naics_code:, state:, min_amount:, days:, limit:, offset:).call
+    def self.call(keyword: nil, agency: nil, naics_code: nil, state: nil, min_amount: nil, set_aside: nil, max_offers: nil,
+                  vehicle: nil, days: nil, limit: nil, offset: nil, server_context: nil)
+      result = AwardSearch.new(keyword:, agency:, naics_code:, state:, min_amount:, set_aside:, max_offers:, vehicle:,
+                               days:, limit:, offset:).call
 
       return unmatched_agency(agency) if agency.present? && result.matched_agencies.empty?
 

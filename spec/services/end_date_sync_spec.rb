@@ -126,4 +126,53 @@ RSpec.describe EndDateSync do
     sync(FakeDownloader.new({ today - 7 => [ row(award.generated_internal_id, potential: "2027-08-14 00:00:00") ] }))
     expect(award.reload.potential_end_date).to eq(Date.new(2027, 8, 14))
   end
+
+  context "with real bulk-file rows" do
+    let(:sample_rows) do
+      Zip::File.open(file_fixture("usaspending/bulk_contracts_sample.zip").to_s) do |zip|
+        entry = zip.entries.find { |e| e.name.match?(Usaspending::BulkDownload::CONTRACTS_CSV) }
+        CSV.parse(entry.get_input_stream.read, headers: true).map(&:to_h)
+      end
+    end
+
+    def sync_sample(*gids)
+      awards = gids.map { |gid| create(:award, generated_internal_id: gid) }
+      sync(FakeDownloader.new({ today - 7 => sample_rows }))
+      awards.map(&:reload)
+    end
+
+    it "fills the capture fields from a small-business set-aside task order" do
+      award, = sync_sample("CONT_AWD_11316024F0001OAS_1100_NNG15SD32B_8000")
+
+      expect(award).to have_attributes(
+        set_aside_code: "SBA", set_aside: "SMALL BUSINESS SET ASIDE - TOTAL", offers_received: 4,
+        extent_competed_code: "D", extent_competed: "FULL AND OPEN COMPETITION AFTER EXCLUSION OF SOURCES",
+        parent_idv_piid: "NNG15SD32B", pricing_type: "FIRM FIXED PRICE", awarding_office: "EOP - OFFICE OF ADMINISTRATION",
+        incumbent_small_business: true, solicitation_number: nil, details_checked_at: be_present
+      )
+    end
+
+    it "keeps unreported fields NULL and maps other-than-small to false" do
+      order, definitive = sync_sample("CONT_AWD_0012_6920_DTFACT17D00007_6920", "CONT_AWD_1305M323CNWWY0035_1330_-NONE-_-NONE-")
+
+      expect(order).to have_attributes(set_aside_code: nil, set_aside: nil, offers_received: nil, solicitation_number: nil,
+                                       parent_idv_piid: "DTFACT17D00007", incumbent_small_business: true)
+      expect(definitive).to have_attributes(set_aside_code: "NONE", offers_received: 1, extent_competed: "NOT COMPETED",
+                                            parent_idv_piid: nil, incumbent_small_business: false)
+    end
+
+    it "stores the solicitation number when reported" do
+      award, = sync_sample("CONT_AWD_1305M323CNFFS0055_1330_-NONE-_-NONE-")
+      expect(award).to have_attributes(set_aside_code: "8A", offers_received: 11, solicitation_number: "1305M323RNFFS0010")
+    end
+  end
+
+  it "parses offers and business size defensively" do
+    award = create(:award)
+    sync(FakeDownloader.new({ today - 7 => [
+      row(award.generated_internal_id, potential: "").merge("number_of_offers_received" => "n/a",
+                                                            "contracting_officers_determination_of_business_size" => "")
+    ] }))
+    expect(award.reload).to have_attributes(offers_received: nil, incumbent_small_business: nil)
+  end
 end

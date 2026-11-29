@@ -57,4 +57,21 @@ RSpec.describe AwardSearch do
     expect(search(offset: 10).awards).to be_empty
     expect(search(offset: 10).total_count).to eq(4)
   end
+
+  it "filters by set-aside code or the small_business group" do
+    expect(search(set_aside: "SBA").awards).to eq([ data[:didit] ])
+    expect(search(set_aside: "none").awards).to eq([ data[:va_platform] ])
+    expect(search(set_aside: "small_business").awards).to eq([ data[:va_cms], data[:didit] ])
+  end
+
+  it "filters by max_offers, excluding awards with no reported count" do
+    expect(search(max_offers: 1).awards).to eq([ data[:va_platform] ])
+    expect(search(max_offers: 3).awards).to eq([ data[:va_platform], data[:didit] ])
+  end
+
+  it "filters by vehicle as a case-insensitive parent IDV prefix" do
+    expect(search(vehicle: "47qtca").awards).to eq([ data[:didit] ])
+    expect(search(vehicle: "47QTCA", days: 365).awards).to eq([ data[:didit], data[:fema_cloud] ])
+    expect(search(vehicle: "47%").awards).to be_empty
+  end
 end

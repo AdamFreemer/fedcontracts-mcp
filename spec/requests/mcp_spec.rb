@@ -88,6 +88,23 @@ RSpec.describe "MCP endpoint", type: :request do
       end
     end
 
+    it "filters by set-aside, offers, and vehicle and returns the capture fields" do
+      sc = call_tool("search_awards", { set_aside: "small_business", max_offers: 3, vehicle: "47QTCA" })["structuredContent"]
+
+      expect(sc["total_count"]).to eq(1)
+      expect(sc["awards"].first).to include(
+        "piid" => "70SBUR22F00000004", "set_aside_code" => "SBA", "set_aside" => "SMALL BUSINESS SET ASIDE - TOTAL",
+        "offers_received" => 3, "parent_idv_piid" => "47QTCA22D0057", "incumbent_small_business" => true,
+        "solicitation_number" => nil, "pricing_type" => nil
+      )
+    end
+
+    it "rejects bad capture-filter input" do
+      [ { max_offers: 0 }, { max_offers: "two" }, { set_aside: "small business" }, { vehicle: "47%" }, { vehicle: "x" } ].each do |args|
+        expect(call_tool("search_awards", args)["isError"]).to be(true), "expected #{args} to be rejected"
+      end
+    end
+
     it "hides internal errors from the client" do
       allow(AwardSearch).to receive(:new).and_raise(ActiveRecord::StatementInvalid, "PG::Error: SELECT secret FROM awards")
       allow(Rails.error).to receive(:report)
@@ -143,9 +160,18 @@ RSpec.describe "MCP endpoint", type: :request do
         expect(result.dig("structuredContent", "unchecked_count")).to eq(2)
       end
 
+      it "filters by capture fields" do
+        sc = call_tool("expiring_contracts", { max_offers: 1 })["structuredContent"]
+        expect(sc["contracts"].map { |c| c["piid"] }).to eq(%w[36C10B22F0126])
+        expect(sc["contracts"].first).to include("set_aside_code" => "NONE", "offers_received" => 1, "incumbent_small_business" => false)
+        expect(call_tool("expiring_contracts", { set_aside: "8A" }).dig("structuredContent", "total_count")).to eq(1)
+      end
+
       it "rejects bad input" do
         expect(call_tool("expiring_contracts", { within_days: 0 })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { recompete_only: "yes" })["isError"]).to be(true)
+        expect(call_tool("expiring_contracts", { max_offers: 1001 })["isError"]).to be(true)
+        expect(call_tool("expiring_contracts", { set_aside: "SBA;--" })["isError"]).to be(true)
       end
     end
 
@@ -158,6 +184,8 @@ RSpec.describe "MCP endpoint", type: :request do
         expect(sc["profile"]).to include("name" => "EXCELLA, LLC", "award_count" => 2, "ueis" => [ "KMKUAFKECJ83" ])
         expect(sc.dig("profile", "top_agencies", 0)).to include("abbreviation" => "DHS")
         expect(sc.dig("profile", "quarterly_trend").size).to eq(8)
+        expect(sc.dig("profile", "top_vehicles", 0)).to include("parent_idv_piid" => "47QTCA22D0057", "award_count" => 1)
+        expect(sc.dig("profile", "set_aside_share")).to eq("small_business_count" => 1, "reported_count" => 1, "share" => 1.0)
         expect(sc.dig("profile", "recent_awards", 0, "piid")).to eq("70SBUR22F00000004")
         expect(result.dig("content", 0, "text")).to start_with("EXCELLA, LLC: 2 awards")
       end

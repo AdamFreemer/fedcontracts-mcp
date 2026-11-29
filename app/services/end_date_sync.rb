@@ -1,10 +1,25 @@
-# Fills awards.potential_end_date (the end date if every option is exercised) and
-# recipients.parent_name from USAspending bulk downloads, which carry both; the
-# search API used by AwardSync has neither. Uses the same 30-day windows as
+# Fills awards.potential_end_date (the end date if every option is exercised), the
+# capture fields below, and recipients.parent_name from USAspending bulk downloads,
+# which carry all of them; the search API used by AwardSync has none. Uses the same 30-day windows as
 # AwardSync. Any change to a contract's options is a modification, which moves its
 # latest action date into the next daily window, so a 7-day daily run keeps this current.
 class EndDateSync
   BATCH_SIZE = 1_000
+  # Bulk CSV column => awards column, copied as text (empty becomes NULL).
+  TEXT_COLUMNS = {
+    "type_of_set_aside_code" => :set_aside_code,
+    "type_of_set_aside" => :set_aside,
+    "extent_competed_code" => :extent_competed_code,
+    "extent_competed" => :extent_competed,
+    "parent_award_id_piid" => :parent_idv_piid,
+    "type_of_contract_pricing" => :pricing_type,
+    "awarding_office_name" => :awarding_office,
+    "solicitation_identifier" => :solicitation_number
+  }.freeze
+  BUSINESS_SIZES = { "SMALL BUSINESS" => true, "OTHER THAN SMALL BUSINESS" => false }.freeze
+  # Column order in the VALUES list of the batched UPDATE, with SQL casts.
+  DETAIL_COLUMNS = { potential_end_date: "date", **TEXT_COLUMNS.values.index_with("text"),
+                     offers_received: "integer", incumbent_small_business: "boolean" }.freeze
   # USAspending's download service sometimes fails to generate a file ("An error
   # occurred."). Retry a window with a fresh request, then move on to the next one.
   ATTEMPTS_PER_WINDOW = 2
@@ -36,9 +51,9 @@ class EndDateSync
       end
 
       rows += window[:rows]
-      awards_updated += update_end_dates(window[:end_dates])
+      awards_updated += update_details(window[:details])
       parents_updated += update_parents(window[:parents])
-      @logger.info("[EndDateSync] #{window_start}..#{window_end}: #{window[:end_dates].size} awards, #{window[:parents].size} parents")
+      @logger.info("[EndDateSync] #{window_start}..#{window_end}: #{window[:details].size} awards, #{window[:parents].size} parents")
     end
 
     details = { rows:, awards_updated:, parents_updated:, failed_windows:, unchecked: Award.where(details_checked_at: nil).count }
@@ -66,17 +81,17 @@ class EndDateSync
   # failed. Dropped connections (rate limiting) propagate: stop rather than push on.
   def fetch_window(window_start, window_end)
     ATTEMPTS_PER_WINDOW.times do |attempt|
-      end_dates = {}
+      details = {}
       parents = {}
       rows = 0
       @downloader.each_contract(start_date: window_start, end_date: window_end, naics_codes: @naics_codes) do |row|
         rows += 1
         gid = row["contract_award_unique_key"].presence or next
-        end_dates[gid] = parse_date(row["period_of_performance_potential_end_date"])
+        details[gid] = row_details(row)
         uei = row["recipient_uei"].presence
         parents[uei] = row["recipient_parent_name"].presence if uei && row["recipient_parent_name"].present?
       end
-      return { rows:, end_dates:, parents: }
+      return { rows:, details:, parents: }
     rescue Usaspending::Client::ConnectionRefused
       raise
     rescue Usaspending::BulkDownload::Error => e
@@ -85,14 +100,24 @@ class EndDateSync
     nil
   end
 
+  def row_details(row)
+    TEXT_COLUMNS.to_h { |csv, column| [ column, row[csv].to_s.strip.presence ] }.merge(
+      potential_end_date: parse_date(row["period_of_performance_potential_end_date"]),
+      offers_received: Integer(row["number_of_offers_received"].to_s.strip, 10, exception: false),
+      incumbent_small_business: BUSINESS_SIZES[row["contracting_officers_determination_of_business_size"].to_s.strip.upcase]
+    )
+  end
+
   # One UPDATE ... FROM (VALUES ...) per batch; awards not yet in our table are skipped.
-  def update_end_dates(end_dates)
+  def update_details(details)
     now = Time.current
-    end_dates.each_slice(BATCH_SIZE).sum do |batch|
-      values = batch.map { |gid, date| Award.sanitize_sql_array([ "(?, ?::date)", gid, date ]) }.join(", ")
+    placeholders = "(?, #{DETAIL_COLUMNS.values.map { |type| "?::#{type}" }.join(', ')})"
+    assignments = DETAIL_COLUMNS.keys.map { |column| "#{column} = v.#{column}" }.join(", ")
+    details.each_slice(BATCH_SIZE).sum do |batch|
+      values = batch.map { |gid, attrs| Award.sanitize_sql_array([ placeholders, gid, *attrs.values_at(*DETAIL_COLUMNS.keys) ]) }.join(", ")
       Award.connection.update(Award.sanitize_sql_array([ <<~SQL, now ]))
-        UPDATE awards SET potential_end_date = v.potential_end_date, details_checked_at = ?
-        FROM (VALUES #{values}) AS v(generated_internal_id, potential_end_date)
+        UPDATE awards SET #{assignments}, details_checked_at = ?
+        FROM (VALUES #{values}) AS v(generated_internal_id, #{DETAIL_COLUMNS.keys.join(', ')})
         WHERE awards.generated_internal_id = v.generated_internal_id
       SQL
     end

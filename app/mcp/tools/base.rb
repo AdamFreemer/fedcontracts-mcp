@@ -46,6 +46,16 @@ module Tools
           naics_code: award.naics_code,
           psc_code: award.psc_code,
           place_of_performance_state: award.place_of_performance_state,
+          set_aside_code: award.set_aside_code,
+          set_aside: award.set_aside,
+          offers_received: award.offers_received,
+          extent_competed_code: award.extent_competed_code,
+          extent_competed: award.extent_competed,
+          parent_idv_piid: award.parent_idv_piid,
+          pricing_type: award.pricing_type,
+          awarding_office: award.awarding_office,
+          incumbent_small_business: award.incumbent_small_business,
+          solicitation_number: award.solicitation_number,
           url: award.usaspending_url
         }
       end

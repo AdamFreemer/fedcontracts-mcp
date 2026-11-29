@@ -10,7 +10,8 @@ class CompanyProfile
 
   Candidate = Data.define(:name, :ueis, :award_count, :total_amount)
   Profile = Data.define(:name, :ueis, :recipient_count, :total_amount, :award_count,
-                        :top_agencies, :top_naics, :quarterly_trend, :recent_awards, :expiring_awards)
+                        :top_agencies, :top_naics, :top_vehicles, :set_aside_share, :quarterly_trend,
+                        :recent_awards, :expiring_awards)
   Result = Data.define(:status, :profile, :candidates) do
     def found? = status == :found
     def ambiguous? = status == :ambiguous
@@ -76,6 +77,8 @@ class CompanyProfile
       award_count: awards.count,
       top_agencies: top_agencies(awards),
       top_naics: top_naics(awards),
+      top_vehicles: top_vehicles(awards),
+      set_aside_share: set_aside_share(awards),
       quarterly_trend: quarterly_trend(awards),
       recent_awards: awards.includes(:awarding_agency).order(action_date: :desc, id: :desc).limit(TOP_N).to_a,
       expiring_awards: awards.includes(:awarding_agency).where(end_date: @today..).order(end_date: :asc, id: :asc).limit(TOP_N).to_a
@@ -94,6 +97,22 @@ class CompanyProfile
           .order(Arel.sql("SUM(amount) DESC NULLS LAST")).limit(TOP_N)
           .pluck(:naics_code, :naics_description, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(amount), 0)"))
           .map { |code, desc, count, total| { code:, description: desc, award_count: count, total_amount: total } }
+  end
+
+  # Parent IDVs (contract vehicles) the company's orders sit under, most orders first.
+  def top_vehicles(awards)
+    awards.where.not(parent_idv_piid: nil).group(:parent_idv_piid)
+          .order(Arel.sql("COUNT(*) DESC, SUM(amount) DESC NULLS LAST")).limit(TOP_N)
+          .pluck(:parent_idv_piid, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(amount), 0)"))
+          .map { |piid, count, total| { parent_idv_piid: piid, award_count: count, total_amount: total } }
+  end
+
+  # Small-business set-aside awards out of those with a reported set-aside (NULL is
+  # unknown, not "no set-aside"); share is nil when none reported.
+  def set_aside_share(awards)
+    reported = awards.where.not(set_aside_code: nil).count
+    small = awards.where(set_aside_code: CaptureFilter::SMALL_BUSINESS_SET_ASIDES).count
+    { small_business_count: small, reported_count: reported, share: (small.fdiv(reported).round(3) if reported.positive?) }
   end
 
   # Awards signed per calendar quarter for the last TREND_QUARTERS quarters (zero-filled).

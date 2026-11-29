@@ -4,11 +4,14 @@ module Tools
     title "Company federal contract profile"
     description <<~TEXT
       Profile of one company's federal IT/software prime contracts: total obligated, award
-      count, top agencies and NAICS codes, awards signed per quarter (last 8 quarters), the 5
-      most recently signed awards, and the 5 soonest-ending active awards.
+      count, top agencies and NAICS codes, top contract vehicles (parent IDV PIIDs its orders
+      sit under), its small-business set-aside share, awards signed per quarter (last 8
+      quarters), the 5 most recently signed awards, and the 5 soonest-ending active awards.
+      The set-aside share counts only awards with a reported set-aside (null means not
+      reported, not none); task orders often carry the set-aside on the parent vehicle only.
 
       Look up by uei (exact) or name. Names match case-insensitively on the legal name ("Booz
-      Allen", "Excella"); acronyms like "GDIT" usually won't match, so use the legal name. Rows
+      Allen", "Leidos"); acronyms like "GDIT" usually won't match, so use the legal name. Rows
       sharing a name are combined (large firms have several UEIs). If the name matches several
       companies, or only approximately, the response has status "ambiguous" with candidates:
       ask the user to pick, then call again with the exact name or a uei.
@@ -49,6 +52,8 @@ module Tools
         name: p.name, ueis: p.ueis, total_amount: p.total_amount.to_f, award_count: p.award_count,
         top_agencies: p.top_agencies.map { |a| a.merge(total_amount: a[:total_amount].to_f) },
         top_naics: p.top_naics.map { |n| n.merge(total_amount: n[:total_amount].to_f) },
+        top_vehicles: p.top_vehicles.map { |v| v.merge(total_amount: v[:total_amount].to_f) },
+        set_aside_share: p.set_aside_share,
         quarterly_trend: p.quarterly_trend.map { |q| q.merge(total_amount: q[:total_amount].to_f) },
         recent_awards: p.recent_awards.map { |a| award_json(a) },
         expiring_awards: p.expiring_awards.map { |a| award_json(a) }

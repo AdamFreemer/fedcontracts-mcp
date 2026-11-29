@@ -1,6 +1,6 @@
 # v2 stub: capture intelligence for contracting firms
 
-Status: design stub, not started. v1 answers "who won what" and "what ends
+Status: Layer A built (v0.2.0); Layer B designed, not started. v1 answers "who won what" and "what ends
 soon." v2 targets firms looking for work. Their questions are: can we bid,
 when, against whom, and through which contract vehicle?
 
@@ -117,11 +117,9 @@ offer last time."
   `placeOfPerformance`.
 - **Coverage:** the API returns only the latest active version of each notice.
   History lives in SAM.gov's bulk data extracts.
-- **Not stated on the page:** the daily rate limits ("limited based on the
-  federal or non-federal or general roles") and the key expiration. CLAUDE.md
-  says keys expire every 90 days. Confirm both from the SAM.gov account page
-  before building. A low daily cap for non-federal keys would decide the
-  design.
+- **Not stated on the page:** the daily rate limits and the key expiry. They
+  are SAM-wide, from open.gsa.gov/api/entity-api and sam.gov/about/terms-of-use;
+  see Design. That is why the sync uses the bulk extract.
 
 ### Design
 
@@ -129,18 +127,40 @@ offer last time."
   `solicitation_number` (normalized: stripped and upcased), `title`,
   `notice_type`, `base_type`, `posted_at`, `response_deadline`, `naics_code`,
   `set_aside_code`, `agency_path`, `ui_link`, `active`, `raw` (jsonb).
-- **Client:** `Sam::Client` (Faraday, same retry policy as
-  `Usaspending::Client`, key from `SAM_API_KEY`).
-- **Sync:** `OpportunitySync` pulls the last 7 days for the same NAICS set, at
-  1000 per page, as a daily Scheduler step after `sync:incremental`. Backfill
-  365 days once. A few requests a day at most, which matters if the cap is low.
-- **Key expiry:** `/health/data` reports the opportunity sync separately. A
-  failed auth run marks it `failed` with "SAM_API_KEY rejected (expired?)". The
-  award tools keep working, and the opportunity tool's response says the data is
-  stale.
+- **Source (decided 2026-11-28): the public bulk extract, not the API.** A
+  non-federal personal key with no role gets 10 requests a day (1,000 with a
+  role), and every key must be rotated every 90 days (SAM.gov terms of use).
+  Both rules are SAM-wide defaults; the Opportunities page publishes no table
+  of its own. The extract needs no login or key:
+  `https://s3.amazonaws.com/falextracts/Contract%20Opportunities/datagov/ContractOpportunitiesFullCSV.csv`.
+  - It is about 229 MB, rebuilt nightly (Last-Modified 04:30 UTC), and holds
+    every currently active notice, newest first.
+  - It has 47 quoted columns in cp1252 encoding, including `NoticeId`, `Sol#`,
+    `Type`, `BaseType`, `PostedDate`, `ResponseDeadLine`, `NaicsCode`,
+    `SetASideCode`, `Active`, `ArchiveDate`, `AwardNumber`, `Awardee` and `Link`.
+  - `Description` is the full text inline; through the API it sits behind a
+    keyed URL.
+  - Closed notices are in `Contract Opportunities/Archived Data/FY{YYYY}_archived_opportunities.csv`
+    at the same base, refreshed weekly (FY2027 is about 43 MB so far).
+  - SAM data is public domain. Attribution is appreciated, not required.
+- **Sync:** `OpportunitySync` runs daily after `sync:incremental`.
+  - It streams the full CSV, never loading it into memory, keeps only rows in
+    our NAICS set, and upserts on `NoticeId`.
+  - It checks the header row against a pinned column list and fails loudly when
+    the layout changes, because the layout is undocumented.
+  - Weekly, it reads the current fiscal year's archive file for recently closed
+    notices. A one-time backfill loads the prior fiscal year's archive.
+  - Measure the dyno's memory and run time on the 229 MB file before scheduling.
+- **Health:** `/health/data` reports the opportunity sync separately. The award
+  tools keep working if it fails, and the opportunity tool's response says the
+  data is stale.
+- **API (later, optional):** a `Sam::Client` for on-demand lookup of a single
+  notice, with the key in `SAM_API_KEY`. v2 doesn't need it.
 - **Linking to awards, in order of confidence:**
-  1. Exact match between `solicitation_number` and `awards.solicitation_number`
-     (from Layer A). Strong but rare: 6 of 25 sample awards had one.
+  1. Exact match between `Sol#` and `awards.solicitation_number` (from Layer
+     A). Normalize both sides: strip whitespace and dashes, then uppercase.
+     Officers type these by hand with no validation, so expect misses.
+     `solicitation_number` was filled on 49% of awards in a 30-day local sync.
   2. Same agency, same NAICS, and a response deadline within about 6 months of
      an incumbent award's `potential_end_date`. Return these as candidates
      with the reason. Never present them as certain.
@@ -161,9 +181,10 @@ offer last time."
 
 - **Commercial tools already do this:** GovWin, HigherGov, and Bloomberg
   Government. The edge here is free plus plain English inside Claude.
-- **Ongoing maintenance:** the key must be rotated by hand (on a 90-day expiry,
-  if that's right), and the sync breaks quietly if no one watches
-  `/health/data`.
+- **Ongoing maintenance:** the bulk extract avoids key rotation, but its layout
+  is undocumented and could change without notice. The header check catches
+  that, but only if someone watches `/health/data`. The Data Services terms
+  shown at SAM.gov login are still unread.
 - **Linking is the value, and it's fuzzy.** Wrong incumbent guesses cost trust
   quickly. Show match reasons, and be willing to ship without linking.
 - **Scope:** CLAUDE.md lists SAM.gov as a v1 non-goal. This is a v2 milestone,
@@ -175,6 +196,7 @@ offer last time."
 
 1. Layer A (about a day): migration, sync extension, filters, re-sync, 0.2.0.
 2. Measure fill rates in production. Write them into the tool descriptions.
-3. Get a SAM.gov key and confirm its rate limit and expiry. Go or no-go for Layer B.
+3. Layer B is a go on the bulk extract (decided 2026-11-28). First measure the
+   streaming time and memory for the 229 MB file on a Heroku one-off dyno.
 4. Layer B without linking (opportunities table, sync, `open_opportunities`), 0.3.0.
 5. Linking, starting with exact solicitation-number matches, 0.3.x.

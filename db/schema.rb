@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -45,14 +45,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_020000) do
     t.datetime "updated_at", null: false
     t.date "potential_end_date"
     t.datetime "details_checked_at"
+    t.string "set_aside_code"
+    t.string "set_aside"
+    t.integer "offers_received"
+    t.string "extent_competed_code"
+    t.string "extent_competed"
+    t.string "parent_idv_piid"
+    t.string "pricing_type"
+    t.string "awarding_office"
+    t.boolean "incumbent_small_business"
+    t.string "solicitation_number"
     t.index ["action_date"], name: "index_awards_on_action_date"
     t.index ["awarding_agency_id"], name: "index_awards_on_awarding_agency_id"
     t.index ["description"], name: "index_awards_on_description", opclass: :gin_trgm_ops, using: :gin
     t.index ["end_date"], name: "index_awards_on_end_date"
     t.index ["generated_internal_id"], name: "index_awards_on_generated_internal_id", unique: true
     t.index ["naics_code"], name: "index_awards_on_naics_code"
+    t.index ["offers_received"], name: "index_awards_on_offers_received"
+    t.index ["parent_idv_piid"], name: "index_awards_on_parent_idv_piid"
     t.index ["potential_end_date"], name: "index_awards_on_potential_end_date"
     t.index ["recipient_id"], name: "index_awards_on_recipient_id"
+    t.index ["set_aside_code"], name: "index_awards_on_set_aside_code"
     t.index ["start_date"], name: "index_awards_on_start_date"
   end
 

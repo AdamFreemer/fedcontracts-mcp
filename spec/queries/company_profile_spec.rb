@@ -76,4 +76,17 @@ RSpec.describe CompanyProfile do
   it "requires a name or UEI" do
     expect { profile(name: " ") }.to raise_error(ArgumentError)
   end
+
+  it "summarizes vehicles and the small-business set-aside share" do
+    p = profile(name: "excella").profile
+    expect(p.top_vehicles).to eq([
+      { parent_idv_piid: "47QTCA22D0057", award_count: 1, total_amount: BigDecimal("65538173.03") },
+      { parent_idv_piid: "47QTCA19D0036", award_count: 1, total_amount: BigDecimal("2000000") }
+    ])
+    expect(p.set_aside_share).to eq(small_business_count: 1, reported_count: 1, share: 1.0)
+  end
+
+  it "reports no set-aside share when none is reported" do
+    expect(profile(name: "accenture").profile.set_aside_share).to eq(small_business_count: 0, reported_count: 0, share: nil)
+  end
 end

@@ -19,7 +19,7 @@ require "action_cable/engine"
 Bundler.require(*Rails.groups)
 
 module Fedcontracts
-  VERSION = "0.1.1"
+  VERSION = "0.2.0"
 
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
