@@ -7,9 +7,10 @@ A remote [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
 Contract awards are an early hiring signal. A company that just won a large
 services contract has to staff it. A contract nearing its final end date is
 likely to be recompeted, so the incumbent and its competitors both start
-hiring. FedContracts is for job seekers, contractors looking for work, and
-small firms doing market research. It answers questions like "who just won
-work at VA?" or "which DHS contracts end in the next six months?"
+hiring. FedContracts is for contractors of any size doing capture and market
+research (competitors, recompetes, vehicles, set-asides) and for job seekers
+reading the same signals. It answers questions like "who just won work at
+VA?" or "which DHS contracts end in the next six months?"
 
 Built with Rails 8 and the official [`mcp` Ruby SDK](https://github.com/modelcontextprotocol/ruby-sdk).
 It is public, read-only, and needs no account or API key.
@@ -90,18 +91,19 @@ The endpoint is stateless: no sessions, no SSE streams. Each IP is limited to
 
 ## Example prompts
 
-For job seekers and contractors:
+For contractors (capture and market research):
 
-1. "Who won VA software development contracts in the last month, and who might be staffing up?"
-2. "Which DHS software contractors are growing? Compare their award trends over the last year."
-3. "Which big VA contracts are likely up for recompete in the next 6 months, and who holds them?"
-4. "I'm a Rails developer. Which companies win federal custom-software work, and which of them are hiring?" (pair with a job-search connector)
-5. "Profile Leidos's federal IT work: agencies, totals, and trend."
+1. "Which big VA contracts are likely up for recompete in the next 6 months, and who holds them?"
+2. "VA IT services contracts ending in 2027 that were small-business set-asides and got only one offer."
+3. "Which DHS software contractors are growing? Compare their award trends over the last year."
+4. "Profile Leidos's federal IT work: agencies, vehicles, totals, and trend."
+5. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
+6. "What HHS IT contracts end in the next 6 months, and who holds them now?"
 
-For market research:
+For job seekers:
 
-6. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
-7. "What HHS IT contracts end in the next 6 months, and who holds them now?"
+7. "Who won VA software development contracts in the last month, and who might be staffing up?"
+8. "I'm a Rails developer. Which companies win federal custom-software work, and which of them are hiring?" (pair with a job-search connector)
 
 **What the answers show.** In testing, Claude chained the tools without being
 told which ones to use. For DGIB it found Accenture Federal's follow-on order
