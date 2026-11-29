@@ -26,7 +26,7 @@ _Last updated: 2026-11-28_
 
 ## Next step
 
-- Adam: uptime monitor (HTTP or keyword `"status":"ok"`) on `https://fedcontracts.adamfreemer.com/health/data`, 5 min. (Scheduler job added 2026-11-28: `bundle exec rake sync:incremental`, daily 10:00 UTC, Basic; first run 2026-11-29.)
+- Ops set up 2026-11-28: Heroku Scheduler `bundle exec rake sync:incremental` daily 10:00 UTC (Basic; first run 2026-11-29), and an UptimeRobot HTTP monitor on `https://fedcontracts.adamfreemer.com/health/data` every 5 min, email alerts (it returns 503 when the last sync is over 36 h old).
 - After the first scheduled run: confirm a `scheduler.*` dyno in the logs and a new succeeded award + end-date run on `/health/data`.
 - Optional: retake the landing-page screenshots with production numbers.
 - Registry updates: bump `version` in `server.json` (keep in sync with `Fedcontracts::VERSION`), then `mcp-publisher login dns --domain adamfreemer.com` (key in `~/.config/mcp-publisher/`, not in the repo) and `mcp-publisher publish`.
