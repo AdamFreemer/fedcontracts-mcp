@@ -53,7 +53,9 @@ Step 2 (the product — done, not yet deployed):
 - Reverse link: `expiring_contracts` contracts now carry `related_opportunities` (`RelatedOpportunities` query, same match from the award's side).
 - Specs: query + reverse-query + request specs; full suite 214 green, RuboCop clean. Caught two bugs in review: NULL-dropping `NOT IN` on solicitation_number, and award-notices leaking past the type filter.
 
-Next (outward-facing, held for Adam's go): wire a daily Heroku Scheduler entry for `sync:opportunities`; add opportunity freshness to `/health/data`; backfill prod once (`heroku run rake sync:opportunities`); README (6th? no — 5th tool row, example prompts, caveats); bump to 0.3.0 in `server.json` + `Fedcontracts::VERSION`; deploy; registry republish.
+Shipped 2026-11-29 as **0.3.0**: deployed to Heroku (v15, prod migrations ran), prod backfilled (3,199 notices), `/health/data` reports the opportunity sync, README + diagram updated, registry republished (`com.adamfreemer/fedcontracts@0.3.0`). Prod verified: 5 tools live, `open_opportunities` returning real notices with incumbent candidates. Registry `description` trimmed to 99 chars (registry caps it at 100).
+
+**Only remaining step (Adam, Heroku dashboard):** add a daily Scheduler job `bundle exec rake sync:opportunities` at ~10:30 UTC (offset from the 10:00 award sync so the one-off dynos don't overlap). Without it, opportunities go stale ~36h after the backfill. `/health/data` tracks it but does not 503 on it (award freshness alone gates the uptime monitor).
 
 ## Blockers
 

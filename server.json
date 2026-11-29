@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.adamfreemer/fedcontracts",
   "title": "Fed Contracts",
-  "description": "Federal IT contract awards (USAspending.gov) and open opportunities (SAM.gov): recent wins, recompetes with likely incumbents, company profiles.",
+  "description": "Federal IT contract awards and open SAM.gov opportunities: recompetes, likely incumbents, profiles.",
   "version": "0.3.0",
   "websiteUrl": "https://fedcontracts.adamfreemer.com/",
   "repository": {
