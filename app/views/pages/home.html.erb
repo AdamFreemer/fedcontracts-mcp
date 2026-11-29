@@ -2,10 +2,11 @@
   <header>
     <h1>FedContracts MCP</h1>
     <p class="lede">
-      Federal IT and software contract awards from USAspending.gov, served as tools your AI
-      assistant can call. Ask who just won work at an agency, which contracts end soon and may be
-      recompeted, or what a company's federal business looks like. For contractors of any size
-      tracking competitors and recompetes, and for anyone reading the market for hiring signals.
+      Federal IT and software contract awards from USAspending.gov and open opportunities from
+      SAM.gov, served as tools your AI assistant can call. Ask who just won work at an agency, which
+      contracts end soon and may be recompeted, what's open now that could replace them and who holds
+      it today, or what a company's federal business looks like. For contractors of any size tracking
+      competitors, recompetes, and open opportunities, and for anyone reading the market for hiring signals.
     </p>
 
     <div class="endpoint">
@@ -57,8 +58,9 @@
       <li>Who won VA IT contracts in the last month, and who might be staffing up?</li>
       <li>What HHS IT contracts end in the next 6 months, and who holds them now?</li>
       <li>Which big VA contracts are likely up for recompete in the next 6 months?</li>
+      <li>What IT sources-sought and presolicitations are open at VA, and who are the likely incumbents?</li>
+      <li>For DHS contracts ending next year, is there an open notice that looks like the follow-on?</li>
       <li>Profile Leidos's federal IT work: agencies, totals, and trend.</li>
-      <li>Which companies won DHS software or cloud contracts this quarter?</li>
     </ul>
   </section>
 
@@ -78,10 +80,15 @@
         <dd><%= number_with_delimiter(@report[:awards]) %></dd>
       </div>
       <div>
+        <dt>Open opportunities stored</dt>
+        <dd><%= number_with_delimiter(@report[:opportunities]) %></dd>
+      </div>
+      <div>
         <dt>Awards awaiting an end-date check</dt>
         <dd><%= number_with_delimiter(@report[:awards_without_end_dates]) %></dd>
       </div>
-      <% { "Last award sync" => @report[:last_award_sync], "Last end-date check" => @report[:last_end_date_run] }.each do |label, run| %>
+      <% { "Last award sync" => @report[:last_award_sync], "Last end-date check" => @report[:last_end_date_run],
+           "Last opportunity sync" => @report[:last_opportunity_sync] }.each do |label, run| %>
         <div>
           <dt><%= label %></dt>
           <% if run %>
@@ -124,7 +131,8 @@
       <li>Prime contracts only. Subcontractors, who do much of the hiring on large programs, are not included.</li>
       <li>IT and software NAICS codes (541511, 541512, 541513, 541519, 518210) with activity in about the last 2 years.</li>
       <li>Department of Defense data publishes with a ~90 day delay, so recent DoD awards are sparse.</li>
-      <li>Synced from USAspending once a day. Tool calls read this server's database, never USAspending live.</li>
+      <li>Open opportunities are SAM.gov's active notices in the same NAICS codes. The incumbent link on each is a fuzzy best effort (same agency and NAICS, a contract ending soon, a title match), shown as candidates with a confidence &mdash; confirm from the notice before relying on one.</li>
+      <li>Synced from USAspending and SAM.gov once a day. Tool calls read this server's database, never the source APIs live.</li>
     </ul>
   </section>
 

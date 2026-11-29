@@ -1,6 +1,6 @@
 module PagesHelper
   STATUS_LABELS = { "ok" => "Up to date", "stale" => "Stale", "never_synced" => "Not synced yet" }.freeze
-  KIND_LABELS = { "awards" => "Award sync", "end_dates" => "End-date check" }.freeze
+  KIND_LABELS = { "awards" => "Award sync", "end_dates" => "End-date check", "opportunities" => "Opportunity sync" }.freeze
 
   # First paragraph of a tool's description, so the page stays in sync with the tool classes.
   def tool_summary(tool)

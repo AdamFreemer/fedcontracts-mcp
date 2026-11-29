@@ -14,13 +14,14 @@ RSpec.describe "GET /", type: :request do
     expect(response.body).to include("http://fedcontracts.example.com/mcp")
   end
 
-  it "lists all four tools with their titles from the tool classes" do
+  it "lists all tools with their titles from the tool classes" do
     get "/"
 
     McpEndpoint::TOOLS.each do |tool|
       expect(response.body).to include(tool.name_value, CGI.escapeHTML(tool.title))
     end
-    expect(response.body).to include("search_awards", "recent_awards", "expiring_contracts", "company_profile")
+    expect(response.body).to include("search_awards", "recent_awards", "expiring_contracts",
+                                     "company_profile", "open_opportunities")
   end
 
   it "shows never_synced before any successful sync" do
