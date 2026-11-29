@@ -4,13 +4,11 @@
 # its freshness are unaffected.
 class OpportunitySync
   BATCH_SIZE = 1_000
-  # Full-text Description is stored at SAM, linked via ui_link; keep it out of raw
-  # so rows stay small.
+  # Full-text Description is stored truncated in its own column (it names the
+  # incumbent often enough to disambiguate candidates); keep it out of raw so rows
+  # stay small.
   RAW_SKIP = %w[Description].freeze
-
-  COLUMNS = %i[notice_id solicitation_number title notice_type base_type posted_at response_deadline
-               naics_code set_aside_code set_aside agency_cgac agency_name sub_tier award_number
-               ui_link active archive_date raw].freeze
+  DESCRIPTION_LIMIT = 2_000
 
   Result = Data.define(:sync_run, :seen, :upserted)
 
@@ -68,6 +66,7 @@ class OpportunitySync
       ui_link: row["Link"].to_s.strip.presence,
       active: parse_bool(row["Active"]),
       archive_date: parse_date(row["ArchiveDate"]),
+      description: row["Description"].to_s.strip.presence&.truncate(DESCRIPTION_LIMIT),
       raw: row.to_h.except(*RAW_SKIP)
     }
   end

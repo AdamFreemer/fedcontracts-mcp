@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -90,6 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.jsonb "raw", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "description"
     t.index ["agency_cgac", "naics_code"], name: "index_opportunities_on_agency_cgac_and_naics_code"
     t.index ["naics_code"], name: "index_opportunities_on_naics_code"
     t.index ["notice_id"], name: "index_opportunities_on_notice_id", unique: true

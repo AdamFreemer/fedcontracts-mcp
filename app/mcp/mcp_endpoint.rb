@@ -5,7 +5,8 @@
 # A fresh server and transport per request keeps this stateless and safe under
 # code reloading in development; construction is cheap.
 class McpEndpoint
-  TOOLS = [ Tools::SearchAwards, Tools::RecentAwards, Tools::ExpiringContracts, Tools::CompanyProfile ].freeze
+  TOOLS = [ Tools::SearchAwards, Tools::RecentAwards, Tools::ExpiringContracts, Tools::CompanyProfile,
+            Tools::OpenOpportunities ].freeze
 
   INSTRUCTIONS = <<~TEXT.freeze
     Federal contract awards from USAspending.gov, focused on IT and software

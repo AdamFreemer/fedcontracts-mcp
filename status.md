@@ -42,9 +42,18 @@ Step 0 probe (2026-11-29, against production awards + today's SAM bulk file):
 - **The product is the fuzzy follow-on link.** Agency join is **exact via CGAC → `agencies.toptier_code`** (civilian + DoD 097 all align), leaving only the date window fuzzy. 477 early-signal notices (Sources Sought / Presol / Solicitation), **275 (58%) land on an agency+NAICS with a contract ending ≤18mo** — real incumbent candidates. Validated end-to-end in SQL (VA→Executive Information Systems, DHS→Guidehouse, etc.).
 - Caveat baked into Step 2 design: incumbents are **candidates with reasons, never certain** (a VA 541512 notice surfaced Draeger, a medical-device firm); favor Sources Sought / Presol / Solicitation and handle GSA MAS specially (it's vehicle noise, not a follow-on).
 
-Built so far (this commit): `opportunities` table + migration, `Opportunity` model, `Sam::BulkDownload` (streams the public CSV, pins the 47-col header, fails loudly on drift), `OpportunitySync` (NAICS filter, upsert on `notice_id`, own `sync_runs` kind — independent of the award pipeline so a failure never staled award data), `sync:opportunities` rake task. 12 new specs, full suite 199 green, RuboCop clean.
+Step 1 (foundation): `opportunities` table + migration, `Opportunity` model, `Sam::BulkDownload` (streams the public CSV, pins the 47-col header, fails loudly on drift), `OpportunitySync` (NAICS filter, upsert on `notice_id`, own `sync_runs` kind — independent of the award pipeline so a failure never staled award data), `sync:opportunities` rake task.
 
-Next: Step 2 — `open_opportunities` MCP tool (inputs agency/naics/set_aside/notice_type/due_within_days; returns notices + follow-on `likely_incumbent` candidates with match reasons) and `related_opportunities` on `expiring_contracts`. Then wire a daily Heroku Scheduler entry for `sync:opportunities`, add opportunity freshness to `/health/data`, backfill prod once, ship as 0.3.0 (with linking), deploy, registry republish.
+Step 2 (the product — done, not yet deployed):
+
+- `open_opportunities` MCP tool (5th tool) + `OpenOpportunities` query. Inputs agency (department-level via CGAC), naics_code, set_aside (+small_business group), notice_type, due_within_days, include_inactive, limit/offset. Returns notices each with up to 3 `likely_incumbents`.
+- Follow-on linking (fuzzy, by design): same agency (CGAC → `toptier_code`) + NAICS + incumbent ending ≤18mo, ranked by pg_trgm title↔description similarity. Confidence bands are honest about pool size: `sole_incumbent` / `shortlist_of_N` for small pools (≤5); `strong_title_match` / `possible_title_match` for large ones; **no candidate at all** when a large pool has no real title match (VA 541519 = 1,071 contracts, so a raw "one of 1071" would be noise). GSA MAS vehicle excluded.
+- Gate on `notice_type` (lifecycle state), not `base_type`: a combined-synopsis notice later awarded reads notice_type "Award Notice" and must not count as open.
+- Truncated notice `description` column added (names the incumbent often enough to disambiguate; full text via `sam_url`).
+- Reverse link: `expiring_contracts` contracts now carry `related_opportunities` (`RelatedOpportunities` query, same match from the award's side).
+- Specs: query + reverse-query + request specs; full suite 214 green, RuboCop clean. Caught two bugs in review: NULL-dropping `NOT IN` on solicitation_number, and award-notices leaking past the type filter.
+
+Next (outward-facing, held for Adam's go): wire a daily Heroku Scheduler entry for `sync:opportunities`; add opportunity freshness to `/health/data`; backfill prod once (`heroku run rake sync:opportunities`); README (6th? no — 5th tool row, example prompts, caveats); bump to 0.3.0 in `server.json` + `Fedcontracts::VERSION`; deploy; registry republish.
 
 ## Blockers
 

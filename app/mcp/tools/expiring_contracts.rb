@@ -37,6 +37,10 @@ module Tools
       services to skip brand-name software and hardware resale. Single-offer awards are about
       as common for services (31%) as for products (32%), so one offer on a services award
       does suggest thin competition.
+
+      Each contract carries related_opportunities: open SAM.gov notices in the same agency and NAICS
+      that may be its follow-on (same fuzzy match as open_opportunities, from the contract's side;
+      candidates, not certainties). Empty when none are open.
     TEXT
     input_schema(
       type: "object",
@@ -65,7 +69,9 @@ module Tools
       return unmatched_agency(agency) if agency.present? && result.matched_agencies.empty?
 
       contracts = result.items.map do |item|
-        award_json(item.award).merge(option_status: item.status, final_end_date: item.final_end_date&.iso8601)
+        related = RelatedOpportunities.for(item.award).map { |opp| related_opportunity_json(opp) }
+        award_json(item.award).merge(option_status: item.status, final_end_date: item.final_end_date&.iso8601,
+                                     related_opportunities: related)
       end
       counts = contracts.group_by { |c| c[:option_status] }.transform_values(&:size)
       start = offset.to_i

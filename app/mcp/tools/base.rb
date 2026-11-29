@@ -60,6 +60,55 @@ module Tools
         }
       end
 
+      def opportunity_json(opp)
+        {
+          notice_id: opp.notice_id,
+          title: opp.title,
+          notice_type: opp.notice_type,
+          base_type: opp.base_type,
+          agency: opp.agency_name,
+          sub_tier: opp.sub_tier,
+          naics_code: opp.naics_code,
+          set_aside_code: opp.set_aside_code,
+          set_aside: opp.set_aside,
+          posted_date: opp.posted_at&.iso8601,
+          response_deadline: opp.response_deadline&.iso8601,
+          active: opp.active,
+          description: opp.description,
+          sam_url: opp.ui_link
+        }
+      end
+
+      # Compact view of an open opportunity for embedding in an award's response.
+      def related_opportunity_json(opp)
+        {
+          notice_id: opp.notice_id,
+          title: opp.title,
+          notice_type: opp.notice_type,
+          response_deadline: opp.response_deadline&.iso8601,
+          sam_url: opp.ui_link
+        }
+      end
+
+      # Compact incumbent-candidate view: a confidence, a reason, and the facts and
+      # links a client needs to confirm which (if any) is the real predecessor.
+      def candidate_json(candidate)
+        award = candidate.award
+        {
+          confidence: candidate.confidence,
+          title_similarity: candidate.similarity,
+          reason: candidate.reason,
+          incumbent: { name: award.recipient.name, uei: award.recipient.uei },
+          amount: award.amount&.to_f,
+          piid: award.piid,
+          parent_idv_piid: award.parent_idv_piid,
+          naics_code: award.naics_code,
+          end_date: ([ award.end_date, award.potential_end_date ].compact.max)&.iso8601,
+          description: award.description,
+          url: award.usaspending_url
+        }
+      end
+
       def money(amount)
         "$#{ActiveSupport::NumberHelper.number_to_delimited(amount.to_f.round)}"
       end

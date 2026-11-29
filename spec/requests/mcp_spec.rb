@@ -17,7 +17,7 @@ RSpec.describe "MCP endpoint", type: :request do
     it "lists the tools with valid, closed input schemas" do
       tools = mcp_request("tools/list").dig("result", "tools")
 
-      expect(tools.map { |t| t["name"] }).to eq(%w[search_awards recent_awards expiring_contracts company_profile])
+      expect(tools.map { |t| t["name"] }).to eq(%w[search_awards recent_awards expiring_contracts company_profile open_opportunities])
       tools.each do |tool|
         expect(tool["description"]).to be_present
         expect(tool["inputSchema"]).to include("type" => "object", "additionalProperties" => false)
@@ -183,6 +183,32 @@ RSpec.describe "MCP endpoint", type: :request do
         expect(call_tool("expiring_contracts", { set_aside: "SBA;--" })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { starting_in_days: 731 })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { work_type: "both" })["isError"]).to be(true)
+      end
+    end
+
+    describe "open_opportunities" do
+      it "returns opportunities with likely-incumbent candidates" do
+        agency = create(:agency, toptier_code: "911", abbreviation: "ZZZ", name: "Test Department")
+        incumbent = create(:award, awarding_agency: agency, naics_code: "518210",
+                           description: "Cloud hosting platform operations", amount: 5_000_000,
+                           end_date: QueryFixtures::TODAY + 120, recipient: create(:recipient, name: "CLOUDCO LLC"))
+        create(:opportunity, notice_id: "req-opp-1", agency_cgac: "911", naics_code: "518210",
+               title: "Cloud Hosting Platform Operations Recompete", base_type: "Sources Sought",
+               ui_link: "https://sam.gov/opp/req-opp-1/view")
+
+        sc = call_tool("open_opportunities", { agency: "ZZZ", naics_code: "518210" })["structuredContent"]
+        expect(sc["total_count"]).to eq(1)
+        opp = sc["opportunities"].first
+        expect(opp).to include("notice_id" => "req-opp-1", "sam_url" => "https://sam.gov/opp/req-opp-1/view")
+        expect(opp["likely_incumbents"].first).to include("incumbent" => include("name" => "CLOUDCO LLC"),
+                                                          "confidence" => "sole_incumbent", "url" => incumbent.usaspending_url)
+      end
+
+      it "reports an unmatched agency and rejects bad input" do
+        expect(call_tool("open_opportunities", { agency: "Nowhere Agency" }).dig("content", 0, "text")).to include("No agency matched")
+        expect(call_tool("open_opportunities", { naics_code: "abc" })["isError"]).to be(true)
+        expect(call_tool("open_opportunities", { notice_type: "nope" })["isError"]).to be(true)
+        expect(call_tool("open_opportunities", { due_within_days: 0 })["isError"]).to be(true)
       end
     end
 
