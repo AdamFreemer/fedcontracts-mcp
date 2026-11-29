@@ -31,6 +31,7 @@ _Last updated: 2026-11-28_
 - Optional: retake the landing-page screenshots with production numbers.
 - Registry updates: bump `version` in `server.json` (keep in sync with `Fedcontracts::VERSION`), then `mcp-publisher login dns --domain adamfreemer.com` (key in `~/.config/mcp-publisher/`, not in the repo) and `mcp-publisher publish`.
 - Portfolio section on adamfreemer.com (separate repo, Vercel) linking to the server and repo.
+- v2 capture layers (bulk-file capture fields, then SAM.gov opportunities): see [`docs/v2-capture.md`](docs/v2-capture.md).
 
 ## Blockers
 
