@@ -167,11 +167,22 @@ RSpec.describe "MCP endpoint", type: :request do
         expect(call_tool("expiring_contracts", { set_aside: "8A" }).dig("structuredContent", "total_count")).to eq(1)
       end
 
+      it "starts the window later, pages with offset, and reports the window" do
+        sc = call_tool("expiring_contracts", { starting_in_days: 50, within_days: 100, limit: 1 })["structuredContent"]
+        expect(sc).to include("total_count" => 2, "returned" => 1, "offset" => 0, "next_offset" => 1,
+                              "window_start" => "2027-01-16", "window_end" => "2027-04-26")
+        last = call_tool("expiring_contracts", { starting_in_days: 50, within_days: 100, limit: 1, offset: 1 })["structuredContent"]
+        expect(last).to include("returned" => 1, "next_offset" => nil)
+        expect(last["contracts"].first["piid"]).not_to eq(sc["contracts"].first["piid"])
+      end
+
       it "rejects bad input" do
         expect(call_tool("expiring_contracts", { within_days: 0 })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { recompete_only: "yes" })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { max_offers: 1001 })["isError"]).to be(true)
         expect(call_tool("expiring_contracts", { set_aside: "SBA;--" })["isError"]).to be(true)
+        expect(call_tool("expiring_contracts", { starting_in_days: 731 })["isError"]).to be(true)
+        expect(call_tool("expiring_contracts", { work_type: "both" })["isError"]).to be(true)
       end
     end
 

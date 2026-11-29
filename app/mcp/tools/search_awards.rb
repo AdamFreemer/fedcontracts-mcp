@@ -33,6 +33,10 @@ module Tools
       orders the set-aside is often recorded on the parent vehicle, not the order, so a
       set_aside filter can miss orders; try vehicle instead. incumbent_small_business is the
       contracting officer's size call for the winner.
+      work_type is "services" or "products" (from the PSC code; every award has one). Use
+      services to skip brand-name software and hardware resale. Single-offer awards are about
+      as common for services (31%) as for products (32%), so one offer on a services award
+      does suggest thin competition.
 
       Dates: signed_date is when the award was signed; end_date is the current period of
       performance end; potential_end_date is the end if all options are exercised. Only
@@ -56,6 +60,7 @@ module Tools
                      description: "Set-aside code (SBA, 8A, 8AN, HZC, SDVOSBC, WOSB, NONE, ...) or small_business for any small-business set-aside" },
         max_offers: { type: "integer", minimum: 1, maximum: 1000, description: "At most this many offers received (awards with no reported count are excluded)" },
         vehicle: { type: "string", pattern: "^[A-Za-z0-9-]{2,50}$", description: "Parent IDV PIID or prefix, e.g. 47QTCA (the vehicle an order sits under)" },
+        work_type: { type: "string", enum: %w[services products], description: "services (PSC starts with a letter) or products (PSC starts with a digit)" },
         days: { type: "integer", minimum: 1, maximum: 3650, description: "Look back this many days by signed date (default 90)" },
         limit: { type: "integer", minimum: 1, maximum: 50, description: "Max awards to return (default 25)" },
         offset: { type: "integer", minimum: 0, maximum: 10_000, description: "Skip this many awards (paging; use next_offset from the previous response)" }
@@ -65,8 +70,8 @@ module Tools
     annotations(read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false)
 
     def self.call(keyword: nil, agency: nil, naics_code: nil, state: nil, min_amount: nil, set_aside: nil, max_offers: nil,
-                  vehicle: nil, days: nil, limit: nil, offset: nil, server_context: nil)
-      result = AwardSearch.new(keyword:, agency:, naics_code:, state:, min_amount:, set_aside:, max_offers:, vehicle:,
+                  vehicle: nil, work_type: nil, days: nil, limit: nil, offset: nil, server_context: nil)
+      result = AwardSearch.new(keyword:, agency:, naics_code:, state:, min_amount:, set_aside:, max_offers:, vehicle:, work_type:,
                                days:, limit:, offset:).call
 
       return unmatched_agency(agency) if agency.present? && result.matched_agencies.empty?

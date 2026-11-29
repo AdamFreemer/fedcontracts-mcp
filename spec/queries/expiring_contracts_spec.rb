@@ -64,6 +64,18 @@ RSpec.describe ExpiringContracts do
     expect(result.total_count).to eq(5)
   end
 
+  it "starts the window starting_in_days ahead and reports its bounds" do
+    result = expiring(starting_in_days: 50, within_days: 100)
+    expect(result.awards).to eq([ data[:didit], data[:dgib] ])
+    expect([ result.window_start, result.window_end ]).to eq([ QueryFixtures::TODAY + 50, QueryFixtures::TODAY + 150 ])
+    expect(expiring(starting_in_days: 350, within_days: 100).awards).to eq([ data[:fema_cloud] ])
+  end
+
+  it "pages with offset in the same order" do
+    expect(expiring(limit: 2, offset: 2).awards).to eq([ data[:didit], data[:dgib] ])
+    expect(expiring(limit: 2, offset: 2).total_count).to eq(5)
+  end
+
   it "filters by set-aside, max_offers, and vehicle" do
     expect(expiring(set_aside: "small_business").awards).to eq([ data[:va_cms], data[:didit] ])
     expect(expiring(max_offers: 1).awards).to eq([ data[:va_platform] ])

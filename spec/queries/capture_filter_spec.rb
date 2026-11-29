@@ -28,6 +28,15 @@ RSpec.describe CaptureFilter do
     expect(apply(vehicle: "_")).to be_empty
   end
 
+  it "splits services from products by PSC code" do
+    sba.update!(psc_code: "DA01")
+    sdvosb.update!(psc_code: "7030")
+    open_award.update!(psc_code: nil)
+    expect(apply(work_type: "services")).to contain_exactly(sba)
+    expect(apply(work_type: "Products")).to contain_exactly(sdvosb)
+    expect(apply(work_type: "other")).to contain_exactly(sba, sdvosb, open_award, unknown)
+  end
+
   it "combines filters with AND" do
     expect(apply(set_aside: "small_business", max_offers: 1, vehicle: "47QTCA")).to contain_exactly(sdvosb)
   end

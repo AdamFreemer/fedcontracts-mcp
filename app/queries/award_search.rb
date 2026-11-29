@@ -1,19 +1,19 @@
 # Awards signed in the last `days` days matching optional filters, newest first.
 # naics_code matches as a prefix ("54151" covers 541511-541519); offset pages past the limit.
-# set_aside, max_offers, and vehicle are CaptureFilter inputs.
+# set_aside, max_offers, vehicle, and work_type are CaptureFilter inputs.
 class AwardSearch
   DEFAULT_DAYS = 90
 
   Result = Data.define(:awards, :total_count, :matched_agencies)
 
   def initialize(keyword: nil, agency: nil, naics_code: nil, state: nil, min_amount: nil,
-                 set_aside: nil, max_offers: nil, vehicle: nil, days: nil, limit: nil, offset: nil, today: Date.current)
+                 set_aside: nil, max_offers: nil, vehicle: nil, work_type: nil, days: nil, limit: nil, offset: nil, today: Date.current)
     @keyword = keyword.to_s.strip
     @agency = AgencyFilter.new(agency)
     @naics_code = naics_code.to_s.strip
     @state = state.to_s.strip.upcase
     @min_amount = min_amount
-    @capture = CaptureFilter.new(set_aside:, max_offers:, vehicle:)
+    @capture = CaptureFilter.new(set_aside:, max_offers:, vehicle:, work_type:)
     @days = QueryLimits.days(days, default: DEFAULT_DAYS)
     @limit = QueryLimits.limit(limit)
     @offset = QueryLimits.offset(offset)

@@ -22,6 +22,14 @@ RSpec.describe QueryLimits do
     end
   end
 
+  describe ".start_days" do
+    it "defaults to 0 and clamps to 0..730" do
+      expect(described_class.start_days(nil)).to eq(0)
+      expect(described_class.start_days(-3)).to eq(0)
+      expect(described_class.start_days(9_999)).to eq(730)
+    end
+  end
+
   describe ".offers" do
     it "stays nil when unset and clamps to 1..1000" do
       expect(described_class.offers(nil)).to be_nil
