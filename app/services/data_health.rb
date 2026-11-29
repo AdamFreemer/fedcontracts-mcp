@@ -44,6 +44,7 @@ class DataHealth
   def report
     last_awards = SyncRun.awards.order(started_at: :desc).first
     last_end_dates = SyncRun.end_dates.order(started_at: :desc).first
+    last_opportunities = SyncRun.opportunities.order(started_at: :desc).first
     {
       status:,
       checked_at: @now.iso8601,
@@ -53,8 +54,10 @@ class DataHealth
       consecutive_award_sync_failures: consecutive_failures,
       last_award_sync: run_summary(last_awards),
       last_end_date_run: run_summary(last_end_dates),
+      last_opportunity_sync: run_summary(last_opportunities),
       awards_without_end_dates: Award.where(details_checked_at: nil).count,
-      awards: Award.count
+      awards: Award.count,
+      opportunities: Opportunity.count
     }
   end
 

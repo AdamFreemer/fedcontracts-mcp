@@ -20,16 +20,19 @@ It is public, read-only, and needs no account or API key.
 ```mermaid
 flowchart LR
     USA[("USAspending.gov")]
+    SAM[("SAM.gov")]
     subgraph sync ["Daily rake sync (Heroku Scheduler)"]
         S1["AwardSync<br/>search API: spending_by_award"]
         S2["EndDateSync<br/>bulk CSV downloads:<br/>potential end dates, parent companies"]
+        S3["OpportunitySync<br/>public bulk CSV:<br/>active contract opportunities"]
     end
-    DB[("Postgres<br/>agencies, recipients,<br/>awards, sync_runs")]
-    MCP["/mcp<br/>4 read-only MCP tools<br/>(stateless Streamable HTTP, JSON)"]
+    DB[("Postgres<br/>agencies, recipients,<br/>awards,<br/>opportunities, sync_runs")]
+    MCP["/mcp<br/>5 read-only MCP tools<br/>(stateless Streamable HTTP, JSON)"]
     AI["AI client<br/>Claude, ChatGPT, Cursor"]
 
     USA --> S1 --> DB
     USA --> S2 --> DB
+    SAM --> S3 --> DB
     DB --> MCP
     AI -- "JSON-RPC over HTTP POST" --> MCP
 ```
@@ -51,8 +54,9 @@ dates and parent companies. Requests to USAspending are strictly sequential.
 |---|---|
 | `search_awards` | Search awards by keyword, agency, NAICS code, state, minimum amount, set-aside, number of offers, contract vehicle, and services vs. products, filtered by signing date (default last 90 days, up to 10 years). |
 | `recent_awards` | Contracts signed in the last N days at an agency, plus a per-company summary: who just won work and may be staffing up. |
-| `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal). Filters by set-aside, number of offers, contract vehicle, and services vs. products. The window can start later (`starting_in_days`), and results page with `offset`. |
+| `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal), plus `related_opportunities`: open SAM.gov notices that may be the follow-on. Filters by set-aside, number of offers, contract vehicle, and services vs. products. The window can start later (`starting_in_days`), and results page with `offset`. |
 | `company_profile` | One company's totals, top agencies and NAICS codes, top contract vehicles, small-business set-aside share, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
+| `open_opportunities` | Open SAM.gov notices (sources sought, presolicitations, solicitations) in the IT NAICS set, each with up to 3 likely incumbents: the awards in the same agency and NAICS ending soon, ranked by how closely the notice title matches, with a confidence. The forward-looking companion to `expiring_contracts`. Filters by agency, NAICS, set-aside, notice type, and response deadline. |
 
 Results are capped at 50 per call (default 25); `search_awards` and
 `expiring_contracts` page past that with `offset` / `next_offset`. Inputs are validated against closed JSON schemas,
@@ -100,10 +104,15 @@ For contractors (capture and market research):
 5. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
 6. "What HHS IT contracts end in the next 6 months, and who holds them now?"
 
+For open opportunities (what's open now):
+
+7. "Open IT sources-sought and presolicitations at VA under NAICS 541512, with likely incumbents."
+8. "For DHS contracts ending next year, is there an open notice that looks like the follow-on, and who holds it now?"
+
 For job seekers:
 
-7. "Who won VA software development contracts in the last month, and who might be staffing up?"
-8. "I'm a Rails developer. Which companies win federal custom-software work, and which of them are hiring?" (pair with a job-search connector)
+9. "Who won VA software development contracts in the last month, and who might be staffing up?"
+10. "I'm a Rails developer. Which companies win federal custom-software work, and which of them are hiring?" (pair with a job-search connector)
 
 **What the answers show.** In testing, Claude chained the tools without being
 told which ones to use. For DGIB it found Accenture Federal's follow-on order
@@ -138,6 +147,13 @@ software work at VA and searched their open roles by company name.
   on the parent vehicle, so a set-aside filter can miss orders. `work_type`
   splits services from products by PSC code (services codes start with a
   letter), which separates real services work from brand-name resale.
+- **Open opportunities and incumbent links are a best effort.** Opportunities
+  come from SAM.gov's active-notice bulk file, filtered to the IT NAICS set. The
+  follow-on link ("this notice may replace contract X, held by Y") is fuzzy by
+  design: a recompete is issued under a new solicitation number, so it is matched
+  on same agency, same NAICS, an incumbent ending within ~18 months, and notice-title
+  similarity. Incumbents are candidates with a confidence, never certainties;
+  confirm from the notice text (`sam_url`) before relying on one.
 - **Synced daily.** Data is as fresh as the last sync. Check `data_freshness`
   in each response.
 - **Search caveats.** Descriptions come from USAspending and are often short.
