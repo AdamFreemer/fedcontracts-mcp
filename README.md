@@ -90,23 +90,27 @@ The endpoint is stateless: no sessions, no SSE streams. Each IP is limited to
 
 ## Example prompts
 
-1. "What's the status of the USCIS DID(IT) contract, and is a recompete coming?"
-2. "Which big VA contracts are likely up for recompete in the next 6 months?"
-3. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
-4. "Who won VA IT contracts in the last month, and who might be staffing up?"
-5. "Profile Excella's federal work: agencies, totals, and trend."
-6. "Which companies won DHS software or cloud contracts this quarter?"
+For job seekers and contractors:
+
+1. "Who won VA software development contracts in the last month, and who might be staffing up?"
+2. "Which DHS software contractors are growing? Compare their award trends over the last year."
+3. "Which big VA contracts are likely up for recompete in the next 6 months, and who holds them?"
+4. "I'm a Rails developer. Which companies win federal custom-software work, and which of them are hiring?" (pair with a job-search connector)
+5. "Profile Leidos's federal IT work: agencies, totals, and trend."
+
+For market research:
+
+6. "What's happening with VA's Digital GI Bill (DGIB) contract? When does it end, and who holds it?"
+7. "What HHS IT contracts end in the next 6 months, and who holds them now?"
 
 **What the answers show.** In testing, Claude chained the tools without being
-told which ones to use. For DID(IT) II (USCIS agile development, ended
-2026-10-15) it found no follow-on by name. It did find three USCIS ODOS 3.1
-task orders signed a month earlier, about $51.5M in total, and flagged them as
-a possible but unconfirmed home for the work. For DGIB it found Accenture
-Federal's follow-on order and correctly labeled it `options_remaining`. Its
-current period ends 2026-12-29, but an option year runs to 2027-12-29, so the
-next event is more likely an option renewal than a recompete. On recent awards
-it told software license resales apart from services contracts that actually
-mean hiring.
+told which ones to use. For DGIB it found Accenture Federal's follow-on order
+and correctly labeled it `options_remaining`. Its current period ends
+2026-12-29, but an option year runs to 2027-12-29, so the next event is more
+likely an option renewal than a recompete. On recent awards it told software
+license resales apart from services contracts that actually mean hiring. With
+a job-search connector also enabled, it took the companies that win custom
+software work at VA and searched their open roles by company name.
 
 ## Data caveats
 
@@ -129,6 +133,38 @@ mean hiring.
 - **Search caveats.** Descriptions come from USAspending and are often short.
   Company names match on the legal name, so acronyms like "GDIT" usually
   won't match.
+
+## Design notes: what I learned
+
+**Why not let the AI query USAspending directly?** USAspending's search is a
+POST API, and its website renders in JavaScript. Chat clients' web tools mostly
+fetch pages with GET, so in Claude.ai or ChatGPT the assistant usually falls
+back to press releases and news. An agent that can make HTTP calls could use the
+API, but it would be slow. Searches page 100 records at a time, rate limits hit
+under load, and the most useful field isn't in the search API at all (next
+note). Syncing once a day into Postgres makes every tool call fast and
+predictable, and turns the domain knowledge into tool descriptions the model
+reads.
+
+**The recompete signal needs a second data source.** A contract's current end
+date is often just the end of this option year. The real end, with all options
+exercised, only appears in USAspending's bulk CSV downloads, which take minutes
+to generate. The nightly sync joins the two, so `expiring_contracts` can tell a
+likely recompete (`final_period`) from a likely renewal (`options_remaining`).
+Doing that live in a tool call wouldn't be possible.
+
+**Keywords fail; NAICS works.** Contracting officers write the award
+descriptions. They name programs ("VA.gov platform"), not technologies, so a
+search for "Ruby" or "React" finds almost nothing. Agencies also code similar
+work differently: over 180 days, VA had 15 awards of $1M or more under 541511
+(custom programming), 23 under 541512, and 151 across the `54151` prefix. The
+fix was a prefix match on NAICS, plus tool descriptions that tell the model to
+filter by NAICS and agency and then work from the winning companies.
+
+**Contract data says who will hire, not how to apply.** USAspending has company
+names, addresses, and parent companies, but no websites or job listings. The
+connector is most useful next to a job-search connector: this one finds the
+companies, and the other finds their openings.
 
 ## Local development
 
@@ -185,4 +221,4 @@ for recompete in the next 6 months, and who holds them?":
 ---
 
 Data from [USAspending.gov](https://www.usaspending.gov). Not affiliated with
-the U.S. government.
+the U.S. government. MIT licensed; see [`LICENSE`](LICENSE).
