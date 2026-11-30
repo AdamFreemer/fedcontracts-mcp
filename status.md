@@ -82,6 +82,8 @@ Benchmark against a commercial GovCon intelligence product (2026-11-29), round 1
 
 Fixes from those runs: `open_opportunities` takes `keyword` (all words in title or text); `current_period_ended` is on every award; when a notice names its awardee, or flags sole-source intent, weak title matches and agency/NAICS-only candidates are dropped beside it (the SNOMED notice listed two unrelated companies next to the named awardee).
 
+Round 2 (answer key built from USAspending and SAM.gov, random sample, two isolated chats): the commercial product won clearly. FedContracts' lookups: 13 correct, 0 wrong, 23 missing. FedContracts held all four A1-A4 contracts with the key's exact values but could not reach them: `search_awards` keyword matched descriptions only. Answer-key errors: A3's PIID is shared by several awards; B2's incumbent was findable (36C10B25F0043, Transformation Support Services 2.0). Fixed after round 2 (v21): PIID lookup in `search_awards` (case and dashes ignored, days window bypassed, shared PIIDs return every match, `matched_by` field, UPPER(piid) index); notices return `solicitation_number` and `keyword` matches it. Round 3 drafted on a fresh seed with the same isolation; not yet run.
+
 Not fixed: 14 notices carry "Â" mojibake from mixed UTF-8 fragments inside SAM's otherwise cp1252 file (upstream; P3).
 
 Market check (2026-11-29): established commercial GovCon intelligence products already ship MCP servers with far broader data, so MCP access alone is not a differentiator.
