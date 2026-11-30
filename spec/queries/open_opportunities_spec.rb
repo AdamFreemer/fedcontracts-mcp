@@ -71,6 +71,12 @@ RSpec.describe OpenOpportunities do
       expect(run(keyword: "service desk").items.map { |i| i.opportunity.title }).to eq([ "Enterprise Service Desk" ])
     end
 
+    it "finds a notice by solicitation number" do
+      create(:opportunity, title: "Remediation support", solicitation_number: "36C10B27Q0144")
+      create(:opportunity, title: "Other notice", solicitation_number: "36C10B27Q0999")
+      expect(run(keyword: "36C10B27Q0144").items.map { |i| i.opportunity.title }).to eq([ "Remediation support" ])
+    end
+
     it "treats keyword wildcards literally" do
       create(:opportunity, title: "100% remote help desk")
       create(:opportunity, title: "Help desk")

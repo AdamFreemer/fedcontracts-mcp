@@ -22,6 +22,29 @@ RSpec.describe AwardSearch do
     expect(search(keyword: "%").awards).to be_empty
   end
 
+  describe "contract number lookup" do
+    let(:piid) { data[:dgib].piid }
+
+    it "returns the award for a PIID keyword even when it was signed outside the days window" do
+      expect(search(keyword: piid, days: 1)).to have_attributes(awards: [ data[:dgib] ], piid_lookup: true)
+    end
+
+    it "ignores case and punctuation in the PIID" do
+      dashed = "#{piid[0, 8].downcase}-#{piid[8..]}"
+      expect(search(keyword: dashed).awards).to eq([ data[:dgib] ])
+    end
+
+    it "returns every award sharing a PIID under different vehicles" do
+      twin = create(:award, piid:, parent_idv_piid: "OTHERVEHICLE1", action_date: QueryFixtures::TODAY - 2000)
+      expect(search(keyword: piid).awards).to contain_exactly(data[:dgib], twin)
+    end
+
+    it "falls back to description search when no award has that PIID" do
+      result = search(keyword: "ZZZZ99999999")
+      expect(result).to have_attributes(awards: [], piid_lookup: false)
+    end
+  end
+
   it "filters by agency and reports what matched" do
     result = search(agency: "VA")
     expect(result.awards).to contain_exactly(data[:va_platform], data[:va_cms])

@@ -8,8 +8,14 @@ module Tools
       by name (signed years ago, still active) set days up to 3650. Use it to answer "who won what" questions, e.g. "Which companies won DHS
       cloud contracts this quarter?" or "Find awards mentioning Login.gov at GSA".
 
+      Contract number lookup: put a PIID in keyword (e.g. "36C10B23F0328"; dashes optional) to
+      fetch that award directly, whenever it was signed; the days window is ignored. The same
+      order number can exist under different parent vehicles, so a lookup can return several
+      awards: compare parent_idv_piid, recipient and agency before picking one. matched_by
+      in the response says "piid" for a lookup and "description" otherwise.
+
       Filters (all optional, combined with AND):
-      - keyword: case-insensitive substring of the award description. Descriptions are
+      - keyword: a PIID (see above), or a case-insensitive substring of the award description. Descriptions are
         short and written by contracting officers: they name the program or mission
         ("VA.gov platform", "modernization", "DevSecOps"), almost never languages or
         frameworks ("Ruby", "React" find little or nothing). For software development
@@ -51,7 +57,7 @@ module Tools
     input_schema(
       type: "object",
       properties: {
-        keyword: { type: "string", maxLength: 200, description: "Substring to match in the award description" },
+        keyword: { type: "string", maxLength: 200, description: "A contract number (PIID) to look up, or a substring to match in the award description" },
         agency: { type: "string", maxLength: 100, description: "Agency abbreviation, sub-agency acronym, or name fragment" },
         naics_code: { type: "string", description: "NAICS code or prefix (2-6 digits), e.g. 541511 or 54151", pattern: "^[0-9]{2,6}$" },
         state: { type: "string", description: "2-letter place-of-performance state code, e.g. VA", pattern: "^[A-Za-z]{2}$" },
@@ -79,10 +85,16 @@ module Tools
       awards = result.awards.map { |a| award_json(a) }
       start = offset.to_i
       next_offset = start + awards.size if start + awards.size < result.total_count
-      summary = "#{result.total_count} awards matched; showing #{awards.size}#{" from offset #{start}" if start.positive?}" \
+      summary = "#{result.total_count} awards matched#{' by contract number' if result.piid_lookup}; " \
+                "showing #{awards.size}#{" from offset #{start}" if start.positive?}" \
                 "#{", more with offset #{next_offset}" if next_offset}#{agency_note(result)}" \
                 "#{", top: #{awards.first[:recipient][:name]} #{money(awards.first[:amount])}" if awards.any?}."
+      if result.piid_lookup && result.total_count > 1
+        summary += " This PIID exists under #{result.total_count} awards with different parent vehicles; " \
+                   "compare parent_idv_piid, recipient and agency before choosing one."
+      end
       respond(summary, { total_count: result.total_count, returned: awards.size, offset: start, next_offset:,
+                         matched_by: result.piid_lookup ? "piid" : "description",
                          matched_agencies: result.matched_agencies, awards: })
     end
   end

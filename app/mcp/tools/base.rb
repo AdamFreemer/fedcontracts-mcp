@@ -64,6 +64,7 @@ module Tools
       def opportunity_json(opp)
         {
           notice_id: opp.notice_id,
+          solicitation_number: opp.solicitation_number,
           title: opp.title,
           notice_type: opp.notice_type,
           base_type: opp.base_type,
@@ -86,6 +87,7 @@ module Tools
         opp = related.opportunity
         {
           notice_id: opp.notice_id,
+          solicitation_number: opp.solicitation_number,
           title: opp.title,
           notice_type: opp.notice_type,
           response_deadline: opp.response_deadline&.iso8601,

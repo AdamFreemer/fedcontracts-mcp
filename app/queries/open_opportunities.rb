@@ -155,11 +155,13 @@ class OpenOpportunities
     apply_set_aside(apply_notice_types(scope))
   end
 
-  # Every term must appear (case-insensitive) in the title or the stored notice text.
+  # Every term must appear (case-insensitive) in the title, the stored notice text, or
+  # the solicitation number, so a notice can be found by name or by number.
   def apply_keyword(scope)
     @keyword_terms.reduce(scope) do |s, term|
       pattern = "%#{Opportunity.sanitize_sql_like(term)}%"
-      s.where("opportunities.title ILIKE :p OR opportunities.description ILIKE :p", p: pattern)
+      s.where("opportunities.title ILIKE :p OR opportunities.description ILIKE :p OR opportunities.solicitation_number ILIKE :p",
+              p: pattern)
     end
   end
 
