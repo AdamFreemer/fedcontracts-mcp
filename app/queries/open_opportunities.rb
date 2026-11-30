@@ -246,7 +246,7 @@ class OpenOpportunities
 
     sim = Award.sanitize_sql_array([ "similarity(awards.description, ?)", opp.title.to_s ])
     explicit = explicit_references(pool, opp, sim)
-    titled = title_matches(pool.where.not(id: explicit.map(&:id)), sim, pool_size, MAX_CANDIDATES - explicit.size)
+    titled = title_matches(pool.where.not(id: explicit.map(&:id)), opp.title.to_s, pool_size, MAX_CANDIDATES - explicit.size)
     candidates = (explicit + titled).map { |award| candidate(award, pool_size) }
     [ candidates, pool_size ]
   end
@@ -271,12 +271,14 @@ class OpenOpportunities
         .limit(MAX_CANDIDATES).to_a
   end
 
-  def title_matches(pool, sim, pool_size, room)
+  # The notice title is bound as a parameter in each clause, never interpolated.
+  def title_matches(pool, title, pool_size, room)
     return [] if room <= 0
 
-    ranked = pool.select("awards.*, #{sim} AS title_similarity")
-    ranked = ranked.where("#{sim} >= ?", MODERATE_SIMILARITY) if pool_size > SHORTLIST_MAX
-    ranked.order(Arel.sql("#{sim} DESC NULLS LAST"), amount: :desc, id: :asc).limit(room).to_a
+    ranked = pool.select(Award.sanitize_sql_array([ "awards.*, similarity(awards.description, ?) AS title_similarity", title ]))
+    ranked = ranked.where("similarity(awards.description, ?) >= ?", title, MODERATE_SIMILARITY) if pool_size > SHORTLIST_MAX
+    ranked.order(Arel.sql(Award.sanitize_sql_array([ "similarity(awards.description, ?) DESC NULLS LAST", title ])),
+                 amount: :desc, id: :asc).limit(room).to_a
   end
 
   def candidate(award, pool_size)
