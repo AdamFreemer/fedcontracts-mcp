@@ -176,8 +176,15 @@ class OpenOpportunities
     sub_names = @agency.sub_agency_only_names
     return scope if sub_names.empty?
 
-    normalized = sub_names.map { |n| n.upcase.gsub(/[^A-Z0-9]/, "") }
-    scope.where("UPPER(regexp_replace(COALESCE(opportunities.sub_tier, ''), '[^A-Za-z0-9]', '', 'g')) IN (?)", normalized)
+    normalized = sub_names.map { |n| self.class.normalize_sub_tier(n) }
+    scope.where("regexp_replace(regexp_replace(UPPER(COALESCE(opportunities.sub_tier, '')), '\\mDEPT\\M', 'DEPARTMENT', 'g'), " \
+                "'[^A-Z0-9]', '', 'g') IN (?)", normalized)
+  end
+
+  # Awards say "Department of the Navy", SAM says "DEPT OF THE NAVY": expand DEPT and
+  # keep only letters and digits so both spellings compare equal.
+  def self.normalize_sub_tier(name)
+    name.upcase.gsub(/\bDEPT\b/, "DEPARTMENT").gsub(/[^A-Z0-9]/, "")
   end
 
   # Gate on notice_type (the notice's current lifecycle state): a notice awarded

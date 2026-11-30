@@ -106,6 +106,16 @@ RSpec.describe OpenOpportunities do
       expect(result.sub_agency_scope).to be(true)
     end
 
+    it "matches SAM's abbreviated sub-tier spelling (DEPT OF THE NAVY)" do
+      dod = create(:agency, toptier_code: "097", abbreviation: "DOD", name: "Department of Defense")
+      create(:award, awarding_agency: dod, awarding_sub_agency: "Department of the Navy")
+      create(:opportunity, agency_cgac: "097", sub_tier: "DEPT OF THE NAVY", title: "NILE engineering")
+      create(:opportunity, agency_cgac: "097", sub_tier: "DEPT OF THE ARMY", title: "Army logistics")
+
+      result = described_class.new(agency: "Navy", today:, now:).call
+      expect(result.items.map { |i| i.opportunity.title }).to eq([ "NILE engineering" ])
+    end
+
     it "matches the whole department for a department abbreviation" do
       result = described_class.new(agency: "DHS", today:, now:).call
       expect(result.total_count).to eq(2)

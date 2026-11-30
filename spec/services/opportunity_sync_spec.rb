@@ -50,6 +50,13 @@ RSpec.describe OpportunitySync do
     expect(opp.raw).to include("NoticeId" => "n1")
   end
 
+  it "files Navy, Army and Air Force notices under DoD (097), keeping the original code in raw" do
+    sync([ row("navy", "CGAC" => "017"), row("army", "CGAC" => "021"), row("af", "CGAC" => "057"), row("dod", "CGAC" => "097") ])
+
+    expect(Opportunity.pluck(:agency_cgac).uniq).to eq([ "097" ])
+    expect(Opportunity.find_by(notice_id: "navy").raw["CGAC"]).to eq("017")
+  end
+
   it "is idempotent: a second run updates in place, not duplicates" do
     sync([ row("n1", "Title" => "First") ])
     sync([ row("n1", "Title" => "Second") ])

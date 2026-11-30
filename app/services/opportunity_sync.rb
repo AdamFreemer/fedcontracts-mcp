@@ -9,6 +9,10 @@ class OpportunitySync
   # stay small.
   RAW_SKIP = %w[Description].freeze
   DESCRIPTION_LIMIT = 2_000
+  # SAM codes the military departments under their own CGAC, while USAspending files
+  # their awards under the Department of Defense (097). Fold them into 097 so agency
+  # filters and incumbent matching see them; the original code stays in raw["CGAC"].
+  CGAC_PARENTS = { "017" => "097", "021" => "097", "057" => "097" }.freeze # Navy, Army, Air Force
 
   Result = Data.define(:sync_run, :seen, :upserted)
 
@@ -59,7 +63,7 @@ class OpportunitySync
       naics_code: row["NaicsCode"].to_s.strip.presence,
       set_aside_code: row["SetASideCode"].to_s.strip.presence,
       set_aside: row["SetASide"].to_s.strip.presence,
-      agency_cgac: row["CGAC"].to_s.strip.presence,
+      agency_cgac: row["CGAC"].to_s.strip.presence&.then { |c| CGAC_PARENTS.fetch(c, c) },
       agency_name: row["Department/Ind.Agency"].to_s.strip.presence,
       sub_tier: row["Sub-Tier"].to_s.strip.presence,
       award_number: row["AwardNumber"].to_s.strip.presence,
