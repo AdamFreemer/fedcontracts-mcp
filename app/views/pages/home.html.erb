@@ -15,7 +15,8 @@
         <input id="mcp-url" type="text" value="<%= @mcp_url %>" readonly spellcheck="false" aria-describedby="mcp-url-note">
         <button type="button" id="copy-url">Copy</button>
       </div>
-      <small id="mcp-url-note">Remote MCP server over Streamable HTTP. Read-only, no account or API key.</small>
+      <small id="mcp-url-note">Remote MCP server over Streamable HTTP. Read-only, no account or API key.
+        Open source: <a href="<%= PagesHelper::REPO_URL %>">source code and design notes on GitHub</a>.</small>
     </div>
   </header>
 
@@ -137,7 +138,8 @@
   </section>
 
   <footer>
-    Data from <a href="https://www.usaspending.gov">USAspending.gov</a>. FedContracts <%= Fedcontracts::VERSION %>.
+    Data from <a href="https://www.usaspending.gov">USAspending.gov</a> and <a href="https://sam.gov">SAM.gov</a>.
+    FedContracts <%= Fedcontracts::VERSION %>, <a href="<%= PagesHelper::REPO_URL %>">source on GitHub</a> (MIT).
   </footer>
 </main>
 <script>

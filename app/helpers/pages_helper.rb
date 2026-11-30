@@ -1,4 +1,5 @@
 module PagesHelper
+  REPO_URL = "https://github.com/AdamFreemer/fedcontracts-mcp".freeze
   STATUS_LABELS = { "ok" => "Up to date", "stale" => "Stale", "never_synced" => "Not synced yet" }.freeze
   KIND_LABELS = { "awards" => "Award sync", "end_dates" => "End-date check", "opportunities" => "Opportunity sync" }.freeze
 

@@ -14,6 +14,12 @@ RSpec.describe "GET /", type: :request do
     expect(response.body).to include("http://fedcontracts.example.com/mcp")
   end
 
+  it "links to the source repository" do
+    get "/"
+    links = Nokogiri::HTML(response.body).css("a").map { |a| a["href"] }
+    expect(links.count(PagesHelper::REPO_URL)).to eq(2)
+  end
+
   it "lists all tools with their titles from the tool classes" do
     get "/"
 
