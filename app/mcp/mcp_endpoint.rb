@@ -20,6 +20,10 @@ class McpEndpoint
     Department of Defense awards publish with a ~90 day delay, so recent DoD award
     activity is sparse (DoD opportunities are current). Prime contracts only:
     subcontractors, who do much of the hiring on large programs, are not included.
+    Every award carries end_date (current period), potential_end_date (all options
+    exercised) and current_period_ended (end_date already past). When that is true,
+    the contract was probably extended by a modification not yet reported, or it
+    lapsed: say which date you are reading and treat its status as unconfirmed.
 
     These tools name the companies, not their job openings. To go from a winning or
     incumbent company to its open roles, pair this with a job-search connector (such

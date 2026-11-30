@@ -40,6 +40,7 @@ RSpec.describe "MCP endpoint", type: :request do
       expect(result["isError"]).to be(false)
       expect(result.dig("content", 0, "text")).to start_with("1 awards matched; showing 1")
       expect(JSON.parse(result.dig("content", 1, "text"))).to eq(result["structuredContent"])
+      expect(result.dig("structuredContent", "awards", 0)).to have_key("current_period_ended") # on every tool, not only expiring
 
       sc = result["structuredContent"]
       expect(sc).to include("total_count" => 1, "matched_agencies" => [ "U.S. Citizenship and Immigration Services" ])

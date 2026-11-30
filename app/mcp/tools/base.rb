@@ -43,6 +43,7 @@ module Tools
           start_date: award.start_date&.iso8601,
           end_date: award.end_date&.iso8601,
           potential_end_date: award.potential_end_date&.iso8601,
+          current_period_ended: award.end_date.present? && award.end_date < Date.current,
           naics_code: award.naics_code,
           psc_code: award.psc_code,
           place_of_performance_state: award.place_of_performance_state,

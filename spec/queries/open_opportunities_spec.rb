@@ -61,6 +61,22 @@ RSpec.describe OpenOpportunities do
       expect(run(due_within_days: 30).total_count).to eq(1)
     end
 
+    it "finds notices by keyword in the title or text, requiring every word" do
+      create(:opportunity, title: "SNOMED CT and Related Services")
+      create(:opportunity, title: "Terminology licensing", description: "National membership in SNOMED International.")
+      create(:opportunity, title: "Enterprise Service Desk")
+
+      expect(run(keyword: "snomed").total_count).to eq(2)
+      expect(run(keyword: "snomed international").total_count).to eq(1)
+      expect(run(keyword: "service desk").items.map { |i| i.opportunity.title }).to eq([ "Enterprise Service Desk" ])
+    end
+
+    it "treats keyword wildcards literally" do
+      create(:opportunity, title: "100% remote help desk")
+      create(:opportunity, title: "Help desk")
+      expect(run(keyword: "100%").total_count).to eq(1)
+    end
+
     it "reports an unmatched agency" do
       expect(described_class.new(agency: "NOPE").unmatched_agency?).to be(true)
     end

@@ -75,7 +75,6 @@ module Tools
       contracts = result.items.map do |item|
         related = RelatedOpportunities.for(item.award).map { |rel| related_opportunity_json(rel) }
         award_json(item.award).merge(option_status: item.status, final_end_date: item.final_end_date&.iso8601,
-                                     current_period_ended: item.award.end_date.present? && item.award.end_date < Date.current,
                                      related_opportunities: related)
       end
       counts = contracts.group_by { |c| c[:option_status] }.transform_values(&:size)

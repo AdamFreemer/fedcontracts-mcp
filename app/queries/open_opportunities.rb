@@ -86,10 +86,13 @@ class OpenOpportunities
     similarity >= CLOSE_SIMILARITY ? "close_title_match" : "weak_title_match"
   end
 
-  def initialize(agency: nil, naics_code: nil, set_aside: nil, notice_type: nil, due_within_days: nil,
+  MAX_KEYWORD_TERMS = 6
+
+  def initialize(agency: nil, keyword: nil, naics_code: nil, set_aside: nil, notice_type: nil, due_within_days: nil,
                  include_inactive: false, include_closed: false, limit: nil, offset: nil,
                  today: Date.current, now: Time.current)
     @agency = AgencyFilter.new(agency)
+    @keyword_terms = keyword.to_s.split.first(MAX_KEYWORD_TERMS)
     @naics_code = naics_code.to_s.strip.presence
     @set_aside = set_aside.to_s.strip.presence
     @notice_type = notice_type.to_s.strip.presence
@@ -129,12 +132,21 @@ class OpenOpportunities
     scope = Opportunity.all
     scope = scope.where(active: true) unless @include_inactive
     scope = scope.where(naics_code: @naics_code) if @naics_code
+    scope = apply_keyword(scope)
     scope = apply_agency(scope)
     # Drop the GSA MAS vehicle but keep the many notices with no solicitation number
     # (a plain NOT IN would discard NULLs).
     scope = scope.where("opportunities.solicitation_number IS NULL OR opportunities.solicitation_number NOT IN (?)",
                         EXCLUDED_SOLICITATIONS)
     apply_set_aside(apply_notice_types(scope))
+  end
+
+  # Every term must appear (case-insensitive) in the title or the stored notice text.
+  def apply_keyword(scope)
+    @keyword_terms.reduce(scope) do |s, term|
+      pattern = "%#{Opportunity.sanitize_sql_like(term)}%"
+      s.where("opportunities.title ILIKE :p OR opportunities.description ILIKE :p", p: pattern)
+    end
   end
 
   # Departments match on the notice's agency code. A sub-agency ("USCIS") resolves to
