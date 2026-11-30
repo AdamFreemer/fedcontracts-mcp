@@ -23,6 +23,12 @@ RSpec.describe RelatedOpportunities do
     expect(described_class.for(award)).to be_empty
   end
 
+  it "leaves out notices whose response deadline has passed" do
+    create(:opportunity, agency_cgac: "036", naics_code: "541512", response_deadline: 2.days.ago,
+           title: "Clinical Monitoring and Intervention Software Solution")
+    expect(described_class.for(award)).to be_empty
+  end
+
   it "collapses a notice reposted under several ids into one row" do
     3.times { create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Clinical Monitoring and Intervention Software Solution") }
     expect(described_class.for(award).size).to eq(1)

@@ -17,6 +17,9 @@ module Tools
         it to final_end_date. Likely renewal with the same incumbent, a weaker signal.
       - unknown: option status not loaded yet (rare; the end-date sync has not covered it).
       Set recompete_only=true to return only final_period contracts.
+      current_period_ended=true means the recorded current period (end_date) is already past while a later
+      potential end date is in the window: the contract was probably extended by a modification not yet
+      reported, or it lapsed. Say which dates you are reading from, and treat its status as unconfirmed.
 
       Coverage: only contracts with activity in about the last 2 years are stored, so a quiet
       contract ending soon can be missing. Contracts that already ended are not listed. DoD
@@ -72,6 +75,7 @@ module Tools
       contracts = result.items.map do |item|
         related = RelatedOpportunities.for(item.award).map { |rel| related_opportunity_json(rel) }
         award_json(item.award).merge(option_status: item.status, final_end_date: item.final_end_date&.iso8601,
+                                     current_period_ended: item.award.end_date.present? && item.award.end_date < Date.current,
                                      related_opportunities: related)
       end
       counts = contracts.group_by { |c| c[:option_status] }.transform_values(&:size)

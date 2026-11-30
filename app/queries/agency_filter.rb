@@ -35,12 +35,22 @@ class AgencyFilter
     scope.where(awarding_agency_id: agency_ids).or(scope.where(awarding_sub_agency: sub_agency_names))
   end
 
-  # Toptier codes of the matched agencies, for joining department-level data
-  # (e.g. opportunities.agency_cgac). Sub-agency-only matches have no toptier code.
-  def matched_toptier_codes
+  # Toptier codes of the matched agencies, plus the parent department of any matched
+  # sub-agency (USCIS -> DHS, read from the awards that carry both), for joining
+  # department-level data such as opportunities.agency_cgac.
+  def department_toptier_codes
     return [] if blank?
 
-    Agency.where(id: agency_ids).pluck(:toptier_code)
+    parent_ids = Award.where(awarding_sub_agency: sub_agency_names).distinct.pluck(:awarding_agency_id)
+    Agency.where(id: (agency_ids + parent_ids).uniq).pluck(:toptier_code)
+  end
+
+  # Sub-agency names matched when no department did ("USCIS"), so callers can
+  # narrow department-level data back down to the sub-agency.
+  def sub_agency_only_names
+    return [] if blank? || agency_ids.any?
+
+    sub_agency_names
   end
 
   # Human-readable names of what matched, so the client can see how "DHS" was read.

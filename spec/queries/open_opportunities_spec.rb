@@ -2,15 +2,20 @@ require "rails_helper"
 
 RSpec.describe OpenOpportunities do
   let(:today) { Date.new(2026, 11, 29) }
+  let(:now) { today.in_time_zone.change(hour: 12) }
   let!(:va) { create(:agency, toptier_code: "036", abbreviation: "VA", name: "Department of Veterans Affairs") }
 
   # An award in VA / given NAICS whose last end date lands inside the 18-month window.
-  def incumbent(naics: "541512", desc: "IT support services", amount: 1_000_000, ends: today + 200)
-    create(:award, awarding_agency: va, naics_code: naics, description: desc, amount:, end_date: ends)
+  def incumbent(naics: "541512", desc: "IT support services", amount: 1_000_000, ends: today + 200, **attrs)
+    create(:award, awarding_agency: va, naics_code: naics, description: desc, amount:, end_date: ends, **attrs)
   end
 
   def run(**args)
-    described_class.new(today:, **args).call
+    described_class.new(today:, now:, **args).call
+  end
+
+  def item_for(opp, **args)
+    run(agency: "VA", naics_code: "541512", **args).items.find { |i| i.opportunity.id == opp.id }
   end
 
   describe "filtering" do
@@ -61,14 +66,80 @@ RSpec.describe OpenOpportunities do
     end
   end
 
+  describe "sub-agency resolution" do
+    let!(:dhs) { create(:agency, toptier_code: "070", abbreviation: "DHS", name: "Department of Homeland Security") }
+
+    before do
+      create(:award, awarding_agency: dhs, awarding_sub_agency: "U.S. Citizenship and Immigration Services")
+      create(:opportunity, agency_cgac: "070", sub_tier: "US CITIZENSHIP AND IMMIGRATION SERVICES", title: "USCIS cloud")
+      create(:opportunity, agency_cgac: "070", sub_tier: "FEDERAL EMERGENCY MANAGEMENT AGENCY", title: "FEMA grants system")
+    end
+
+    it "resolves a sub-agency to its department and narrows on SAM's sub-tier" do
+      query = described_class.new(agency: "USCIS", today:, now:)
+      expect(query.unmatched_agency?).to be(false)
+
+      result = query.call
+      expect(result.items.map { |i| i.opportunity.title }).to eq([ "USCIS cloud" ])
+      expect(result.sub_agency_scope).to be(true)
+    end
+
+    it "matches the whole department for a department abbreviation" do
+      result = described_class.new(agency: "DHS", today:, now:).call
+      expect(result.total_count).to eq(2)
+      expect(result.sub_agency_scope).to be(false)
+    end
+  end
+
+  describe "procurement grouping and status" do
+    it "collapses reposts of one procurement into its newest notice with a count" do
+      old = create(:opportunity, title: "Enterprise Service Desk", posted_at: 20.days.ago)
+      create(:opportunity, title: "ENTERPRISE SERVICE DESK", posted_at: 10.days.ago)
+      newest = create(:opportunity, title: "Enterprise Service Desk", posted_at: 1.day.ago)
+
+      result = run
+      expect(result.total_count).to eq(1)
+      item = result.items.first
+      expect(item.opportunity.id).to eq(newest.id)
+      expect(item.opportunity.id).not_to eq(old.id)
+      expect(item.notice_count).to eq(3)
+    end
+
+    it "keeps same-title notices from different sub-tiers apart" do
+      create(:opportunity, title: "IT Support", sub_tier: "VETERANS HEALTH ADMINISTRATION")
+      create(:opportunity, title: "IT Support", sub_tier: "VETERANS BENEFITS ADMINISTRATION")
+      expect(run.total_count).to eq(2)
+    end
+
+    it "hides notices whose response deadline has passed unless asked, and labels status" do
+      create(:opportunity, title: "Closed one", response_deadline: today - 3)
+      create(:opportunity, title: "Open one", response_deadline: today + 3)
+      create(:opportunity, title: "No deadline", response_deadline: nil)
+
+      expect(run.items.map { |i| [ i.opportunity.title, i.status ] })
+        .to contain_exactly([ "Open one", "open" ], [ "No deadline", "no_deadline" ])
+      expect(run(include_closed: true).items.map(&:status)).to include("response_closed")
+    end
+
+    it "flags notices whose text signals a sole-source or superseded procurement" do
+      create(:opportunity, title: "ILEAD 2.0", description: "VA intends to award a sole source contract to Cognitive Medical Systems.")
+      create(:opportunity, title: "Old RFI", description: "This RFI has been superseded by RFI 36C10X.")
+      flags = run.items.to_h { |i| [ i.opportunity.title, i.text_flags ] }
+
+      expect(flags["ILEAD 2.0"]).to eq([ "sole_source_intent" ])
+      expect(flags["Old RFI"]).to eq([ "superseded_or_cancelled" ])
+    end
+  end
+
   describe "incumbent candidates" do
-    it "names a sole incumbent in a small agency+NAICS pool" do
+    it "labels a lone pool candidate by its (missing) evidence, not by scarcity" do
       inc = incumbent(desc: "Zzz unrelated widget maintenance")
       opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Totally different title")
 
-      item = run(agency: "VA", naics_code: "541512").items.find { |i| i.opportunity == opp }
+      item = item_for(opp)
       expect(item.candidates.map(&:award)).to eq([ inc ])
-      expect(item.candidates.first.confidence).to eq("sole_incumbent")
+      expect(item.candidates.first.confidence).to eq("agency_naics_only")
+      expect(item.candidate_pool_size).to eq(1)
     end
 
     it "ranks a large pool by title similarity and labels a close match" do
@@ -77,25 +148,56 @@ RSpec.describe OpenOpportunities do
       opp = create(:opportunity, agency_cgac: "036", naics_code: "541512",
                    title: "Clinical Monitoring and Intervention Software Solution")
 
-      item = run(agency: "VA", naics_code: "541512").items.find { |i| i.opportunity == opp }
+      item = item_for(opp)
       expect(item.candidates.first.award).to eq(match)
       expect(item.candidates.first.confidence).to eq("close_title_match")
+      expect(item.candidate_pool_size).to eq(7)
     end
 
-    it "returns no candidate when a large pool has no title match" do
+    it "puts a contractor named in the notice text first, even without a title match" do
+      create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "generic services", end_date: today + 150)
+      named = incumbent(desc: "Portfolio support", recipient: create(:recipient, name: "GOVCIO, LLC"))
+      opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Health Services Portfolio",
+                   description: "The incumbent contractor is GovCIO under the current task order.")
+
+      top = item_for(opp).candidates.first
+      expect(top.award).to eq(named)
+      expect(top.confidence).to eq("named_in_notice")
+    end
+
+    it "matches a contractor name only as whole words" do
+      create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "generic services", end_date: today + 150)
+      incumbent(desc: "Fraud analytics", recipient: create(:recipient, name: "ANALYTICA LLC"))
+      opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Anti-fraud proof of concept",
+                   description: "Vendors will apply analytical methods and machine learning.")
+
+      expect(item_for(opp).candidates.map(&:confidence)).not_to include("named_in_notice")
+    end
+
+    it "treats a PIID cited in the notice as the strongest evidence" do
+      create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "generic services", end_date: today + 150)
+      cited = incumbent(desc: "Help desk", piid: "36C10B22N10070023")
+      opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Service desk recompete",
+                   description: "This follow-on replaces contract 36C10B22-N-10070023.")
+
+      top = item_for(opp).candidates.first
+      expect(top.award).to eq(cited)
+      expect(top.confidence).to eq("piid_in_notice")
+      expect(top.reason).to include("36C10B22N10070023", "Unverified")
+    end
+
+    it "returns no candidate when a large pool has no evidence" do
       create_list(:award, 7, awarding_agency: va, naics_code: "541512", description: "database administration", end_date: today + 150)
       opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Quantum telescope fabrication services")
 
-      item = run(agency: "VA", naics_code: "541512").items.find { |i| i.opportunity == opp }
-      expect(item.candidates).to be_empty
+      expect(item_for(opp).candidates).to be_empty
     end
 
     it "ignores awards ending outside the 18-month window" do
       incumbent(ends: today + 900)
       opp = create(:opportunity, agency_cgac: "036", naics_code: "541512")
 
-      item = run(agency: "VA", naics_code: "541512").items.find { |i| i.opportunity == opp }
-      expect(item.candidates).to be_empty
+      expect(item_for(opp).candidates).to be_empty
     end
   end
 end

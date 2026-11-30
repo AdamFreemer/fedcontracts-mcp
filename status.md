@@ -67,6 +67,21 @@ An independent Claude, using the deployed tools, wrote a findings report. Acted 
 
 Verified not-a-bug: `option_status` discriminates in prod (12,355 final_period vs 4,193 options_remaining); the eval's "all final_period" was a window-skewed sample.
 
+### P0 fixes from a live ChatGPT eval (2026-11-29)
+
+ChatGPT ran 12 live tool calls. Fixed its P0s:
+
+- **USCIS (sub-agency) failed on `open_opportunities`** and the error told you to try USCIS. Now a sub-agency resolves to its parent department via the awards that carry both, then narrows on SAM's `sub_tier` (spelled "US CITIZENSHIP AND IMMIGRATION SERVICES"; both sides compared as letters/digits only). Response notes that department-wide offices (DHS OPO) post some component work.
+- **Duplicates in the listing.** Notices collapse per procurement (agency + sub-tier + case-folded title) to the newest, with `notice_count`. In prod, 2,676 rows were extra copies (most of them the excluded GSA MAS).
+- **"Active" was not "answerable."** 2,845 of 3,199 active notices were past their response deadline. Default now lists only `status` open / no_deadline; `include_closed` shows `response_closed`. `text_flags` keyword-flags `sole_source_intent` and `superseded_or_cancelled` (flag, never filter). Same deadline rule on `related_opportunities`.
+- **Scarcity was posing as confidence.** `sole_incumbent` / `shortlist_of_N` removed. Confidence now describes evidence about the award: `piid_in_notice` > `named_in_notice` > `close_title_match` > `weak_title_match` > `agency_naics_only` (small pools only); pool size is a separate `candidate_pool_size`. Output key renamed `likely_incumbents` -> `incumbent_candidates`. Name matching is whole-word: a first cut matched "ANALYTICA LLC" inside "analytical", caught on real data and covered by a spec.
+- **Lapsed current periods.** `expiring_contracts` adds `current_period_ended` when `end_date` is past but a potential end is in the window.
+- Tool description now says notice text is untrusted source data (prompt-injection hygiene).
+
+Not fixed: 14 notices carry "Â" mojibake from mixed UTF-8 fragments inside SAM's otherwise cp1252 file (upstream; P3).
+
+Market check (2026-11-29): established commercial GovCon intelligence products already ship MCP servers with far broader data, so MCP access alone is not a differentiator.
+
 Deliberately not done: a `company_jobs` tool (the job-connector ecosystem — official LinkedIn, Indeed, ZipRecruiter, dozens of community ones — already covers it; out of this server's lane) and a DoD announcements source (SAM already covers DoD opportunities; war.gov RSS is weak/fragile). Deferred post-Monday: services-as-default `work_type`, a compact output mode, signing-date-vs-obligation trend in `company_profile`.
 
 ## Blockers

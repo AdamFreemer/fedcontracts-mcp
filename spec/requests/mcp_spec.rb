@@ -148,7 +148,9 @@ RSpec.describe "MCP endpoint", type: :request do
         by_piid = sc["contracts"].index_by { |c| c["piid"] }
         expect(by_piid["36C10D21N0007"]).to include("option_status" => "final_period", "final_end_date" => "2027-03-07",
                                                    "recipient" => include("name" => "ACCENTURE FEDERAL SERVICES LLC"))
-        expect(by_piid["36C10B22F0126"]).to include("option_status" => "options_remaining", "potential_end_date" => "2029-05-15")
+        expect(by_piid["36C10B22F0126"]).to include("option_status" => "options_remaining", "potential_end_date" => "2029-05-15",
+                                                   "current_period_ended" => false)
+        expect(by_piid["36C10D21N0007"]["current_period_ended"]).to be(true) # current period lapsed; options run to 2027
       end
 
       it "filters to recompetes and summarizes status counts" do
@@ -199,9 +201,21 @@ RSpec.describe "MCP endpoint", type: :request do
         sc = call_tool("open_opportunities", { agency: "ZZZ", naics_code: "518210" })["structuredContent"]
         expect(sc["total_count"]).to eq(1)
         opp = sc["opportunities"].first
-        expect(opp).to include("notice_id" => "req-opp-1", "sam_url" => "https://sam.gov/opp/req-opp-1/view")
-        expect(opp["likely_incumbents"].first).to include("incumbent" => include("name" => "CLOUDCO LLC"),
-                                                          "confidence" => "sole_incumbent", "url" => incumbent.usaspending_url)
+        expect(opp).to include("notice_id" => "req-opp-1", "sam_url" => "https://sam.gov/opp/req-opp-1/view",
+                               "status" => "no_deadline", "notice_count" => 1, "candidate_pool_size" => 1, "text_flags" => [])
+        expect(opp["incumbent_candidates"].first).to include("incumbent" => include("name" => "CLOUDCO LLC"),
+                                                             "confidence" => "close_title_match", "url" => incumbent.usaspending_url)
+      end
+
+      it "resolves a sub-agency acronym such as USCIS instead of rejecting it" do
+        dhs = Agency.find_by!(abbreviation: "DHS")
+        create(:opportunity, notice_id: "req-uscis", agency_cgac: dhs.toptier_code, naics_code: "541511",
+               sub_tier: "US CITIZENSHIP AND IMMIGRATION SERVICES", title: "USCIS case management modernization")
+
+        result = call_tool("open_opportunities", { agency: "USCIS" })
+        expect(result["isError"]).to be(false)
+        expect(result.dig("structuredContent", "opportunities").map { |o| o["notice_id"] }).to eq([ "req-uscis" ])
+        expect(result.dig("content", 0, "text")).to include("Sub-agency matched on SAM sub-tier")
       end
 
       it "reports an unmatched agency and rejects bad input" do

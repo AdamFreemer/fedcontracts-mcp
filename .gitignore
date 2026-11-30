@@ -38,3 +38,6 @@
 # Local tool output (Playwright screenshots, agent worktrees)
 /.playwright-mcp/
 /.claude/worktrees/
+
+# Screenshots of third-party model evaluations (local only)
+/testing-screenshots/

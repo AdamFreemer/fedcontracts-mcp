@@ -1,7 +1,7 @@
 FactoryBot.define do
   factory :opportunity do
     sequence(:notice_id) { |n| "notice-#{n}" }
-    title { "IT support services" }
+    sequence(:title) { |n| "IT support services #{n}" } # distinct: same-title notices collapse as reposts
     notice_type { "Sources Sought" }
     base_type { "Sources Sought" }
     agency_cgac { "036" }
