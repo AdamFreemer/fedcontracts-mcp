@@ -120,12 +120,26 @@ class OpenOpportunities
 
   private
 
+  # Confidence values that are only weak lexical evidence.
+  WEAK_CONFIDENCES = %w[weak_title_match agency_naics_only].freeze
+
   def item(opp)
     candidates, pool_size = candidates_for(opp)
-    Item.new(opportunity: opp, candidates:, candidate_pool_size: pool_size,
+    flags = self.class.text_flags_for(opp)
+    Item.new(opportunity: opp, candidates: prune_weak(candidates, flags), candidate_pool_size: pool_size,
              status: self.class.status_for(opp, @now),
              notice_count: opp.attributes["notice_count"].to_i.clamp(1..),
-             text_flags: self.class.text_flags_for(opp))
+             text_flags: flags)
+  end
+
+  # When the notice itself names the awardee (an explicit reference) or says it will
+  # award sole-source, weak title matches are noise beside it: a reader shouldn't be
+  # handed three unrelated companies next to the one the notice names.
+  def prune_weak(candidates, flags)
+    named = candidates.any? { |c| %w[piid_in_notice named_in_notice].include?(c.confidence) }
+    return candidates unless named || flags.include?("sole_source_intent")
+
+    candidates.reject { |c| WEAK_CONFIDENCES.include?(c.confidence) }
   end
 
   def base_scope

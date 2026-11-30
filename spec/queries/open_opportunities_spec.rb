@@ -181,6 +181,29 @@ RSpec.describe OpenOpportunities do
       expect(top.confidence).to eq("named_in_notice")
     end
 
+    it "drops weak matches when the notice names its awardee" do
+      create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "network support services", end_date: today + 150) # 0.33: weak band
+      named = incumbent(desc: "Licensing", recipient: create(:recipient, name: "SNOMED INTERNATIONAL LTD"))
+      plain = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Terminology services and related support")
+      opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Terminology services and related support 2",
+                   description: "Membership will be provided by SNOMED International under this award.")
+
+      # Without a named awardee, the same pool yields weak title matches...
+      expect(item_for(plain).candidates.map(&:confidence)).to include("weak_title_match")
+      # ...but beside the named awardee they are dropped.
+      expect(item_for(opp).candidates.map(&:award)).to eq([ named ])
+    end
+
+    it "drops weak matches on a sole-source notice even when the awardee isn't in the data" do
+      create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "learning management services", end_date: today + 150)
+      opp = create(:opportunity, agency_cgac: "036", naics_code: "541512", title: "Learning management services platform",
+                   description: "VA intends to award a sole source contract to Cognitive Medical Systems.")
+
+      item = item_for(opp)
+      expect(item.text_flags).to include("sole_source_intent")
+      expect(item.candidates.map(&:confidence)).to all(eq("close_title_match"))
+    end
+
     it "matches a contractor name only as whole words" do
       create_list(:award, 6, awarding_agency: va, naics_code: "541512", description: "generic services", end_date: today + 150)
       incumbent(desc: "Fraud analytics", recipient: create(:recipient, name: "ANALYTICA LLC"))

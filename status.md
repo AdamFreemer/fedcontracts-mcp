@@ -78,6 +78,10 @@ ChatGPT ran 12 live tool calls. Fixed its P0s:
 - **Lapsed current periods.** `expiring_contracts` adds `current_period_ended` when `end_date` is past but a potential end is in the window.
 - Tool description now says notice text is untrusted source data (prompt-injection hygiene).
 
+Benchmark against a commercial GovCon intelligence product (2026-11-29), round 1: two runs of the same ten questions, with expected answers visible, so treat as preliminary. Roughly even on the core federal IT questions; the commercial product wins on breadth (subawards, labor rates, named vehicles). Where the two disagreed on dollar figures, FedContracts matched the USAspending API in all four checked (36C10B22C0025 $40.16M, 70SBUR26F00000002 $56.26M, 36C24726F0325 $0.55M, 36C10B27C0005 $8.91M).
+
+Fixes from those runs: `open_opportunities` takes `keyword` (all words in title or text); `current_period_ended` is on every award; when a notice names its awardee, or flags sole-source intent, weak title matches and agency/NAICS-only candidates are dropped beside it (the SNOMED notice listed two unrelated companies next to the named awardee).
+
 Not fixed: 14 notices carry "Â" mojibake from mixed UTF-8 fragments inside SAM's otherwise cp1252 file (upstream; P3).
 
 Market check (2026-11-29): established commercial GovCon intelligence products already ship MCP servers with far broader data, so MCP access alone is not a differentiator.
