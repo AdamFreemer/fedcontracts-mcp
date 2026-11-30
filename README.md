@@ -6,6 +6,10 @@ from [USAspending.gov](https://www.usaspending.gov) and open contract
 opportunities from [SAM.gov](https://sam.gov), linked to each other: a contract
 that is ending, the open notice that may replace it, and who holds the work now.
 
+**Live:** [fedcontracts.adamfreemer.com](https://fedcontracts.adamfreemer.com) (connection
+instructions, tool list, and current data freshness). Connect your client to
+`https://fedcontracts.adamfreemer.com/mcp`.
+
 Contract awards are an early hiring signal. A company that just won a large
 services contract has to staff it. A contract nearing its final end date is
 likely to be recompeted, so the incumbent and its competitors both start
