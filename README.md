@@ -1,8 +1,10 @@
 # FedContracts MCP
 
 A remote [MCP](https://modelcontextprotocol.io) server that lets an AI assistant
-(Claude, ChatGPT, Cursor) query federal IT and software contract awards from
-[USAspending.gov](https://www.usaspending.gov).
+(Claude, ChatGPT, Gemini, Cursor) query federal IT and software contract awards
+from [USAspending.gov](https://www.usaspending.gov) and open contract
+opportunities from [SAM.gov](https://sam.gov), linked to each other: a contract
+that is ending, the open notice that may replace it, and who holds the work now.
 
 Contract awards are an early hiring signal. A company that just won a large
 services contract has to staff it. A contract nearing its final end date is
@@ -37,26 +39,28 @@ flowchart LR
     AI -- "JSON-RPC over HTTP POST" --> MCP
 ```
 
-**Hard rule: tool calls never hit USAspending live.** They read only from
+**Hard rule: tool calls never hit a source API live.** They read only from
 Postgres, so every call returns well under Heroku's 30-second router timeout
-and keeps working even when USAspending is slow or rate-limiting us. Every
-response includes `data_freshness` (the time of the last successful sync).
+and keeps working even when USAspending or SAM.gov is slow or rate-limiting us.
+Every response includes `data_freshness` (the time of the last successful sync).
 
-The sync runs once a day: the last 7 days of awards (the window overlaps so
-late reports get picked up), then one bulk download that fills potential end
-dates and parent companies. Requests to USAspending are strictly sequential.
+The syncs run once a day. At 10:00 UTC: the last 7 days of awards (the window
+overlaps so late reports get picked up), then one bulk download that fills
+potential end dates and parent companies. Requests to USAspending are strictly
+sequential. At 10:30 UTC: SAM.gov's public active-notice file (about 220 MB),
+streamed row by row in about 25 seconds and filtered to the IT NAICS set.
 `GET /health/data` returns 503 if the last successful award sync is more than
-36 hours old.
+36 hours old, and reports the opportunity sync separately.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
-| `search_awards` | Search awards by keyword, agency, NAICS code, state, minimum amount, set-aside, number of offers, contract vehicle, and services vs. products, filtered by signing date (default last 90 days, up to 10 years). |
+| `search_awards` | Look up a contract by its number (PIID), or search awards by keyword, agency, NAICS code, state, minimum amount, set-aside, number of offers, contract vehicle, and services vs. products, filtered by signing date (default last 90 days, up to 10 years). A PIID lookup ignores the date window and returns every award that shares the number. |
 | `recent_awards` | Contracts signed in the last N days at an agency, plus a per-company summary: who just won work and may be staffing up. |
 | `expiring_contracts` | Contracts ending in the next N days with the incumbent, each labeled `final_period` (likely recompete) or `options_remaining` (likely renewal), plus `related_opportunities`: open SAM.gov notices that may be the follow-on. Filters by set-aside, number of offers, contract vehicle, and services vs. products. The window can start later (`starting_in_days`), and results page with `offset`. |
 | `company_profile` | One company's totals, top agencies and NAICS codes, top contract vehicles, small-business set-aside share, quarterly trend, recent awards, and soonest-ending awards. Returns candidates if the name is ambiguous. |
-| `open_opportunities` | Answerable SAM.gov notices (sources sought, presolicitations, solicitations) in the IT NAICS set, with reposts collapsed per procurement and closed deadlines hidden by default. Each carries up to 3 unverified incumbent candidates from the same agency and NAICS, strongest evidence first: the notice cites the award's PIID or names the contractor, then notice-title similarity. Flags notices whose text signals a sole-source award or a superseded notice. The forward-looking companion to `expiring_contracts`. Filters by agency or sub-agency (USCIS), NAICS, set-aside, notice type, and response deadline. |
+| `open_opportunities` | Answerable SAM.gov notices (sources sought, presolicitations, solicitations) in the IT NAICS set, with reposts collapsed per procurement and closed deadlines hidden by default. Each carries up to 3 unverified incumbent candidates from the same agency and NAICS, strongest evidence first: the notice cites the award's PIID or names the contractor, then notice-title similarity. Flags notices whose text signals a sole-source award or a superseded notice, and drops weak candidates when the notice names its awardee. The forward-looking companion to `expiring_contracts`. Finds a notice by keyword or solicitation number; filters by agency or sub-agency (USCIS, Navy), NAICS, set-aside, notice type, and response deadline. |
 
 Results are capped at 50 per call (default 25); `search_awards` and
 `expiring_contracts` page past that with `offset` / `next_offset`. Inputs are validated against closed JSON schemas,
@@ -76,9 +80,16 @@ Server URL: `https://fedcontracts.adamfreemer.com/mcp`
 - **Claude.ai / Claude Desktop:** Plugins, Add, Custom connector. Paste the
   server URL and choose "No sign-in" (Claude detects it). The tools show as
   read-only.
+- **ChatGPT:** add it as a custom connector (app) with the server URL and no
+  authentication. ChatGPT caches the tool list: after the server changes,
+  remove and re-add the connector, then start a new chat.
 - **Claude Code:**
   ```sh
   claude mcp add --transport http fedcontracts https://fedcontracts.adamfreemer.com/mcp
+  ```
+- **Gemini CLI:** add to `~/.gemini/settings.json`, then check it with `/mcp list`:
+  ```json
+  { "mcpServers": { "fedcontracts": { "httpUrl": "https://fedcontracts.adamfreemer.com/mcp" } } }
   ```
 - **MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose
   Streamable HTTP, and paste the server URL.
@@ -130,9 +141,9 @@ software work at VA and searched their open roles by company name.
 - **IT and software only:** NAICS 541511, 541512, 541513, 541519, and 518210
   (override with `SYNC_NAICS`). Only contracts with activity in about the last
   two years are stored.
-- **DoD lags about 90 days.** Department of Defense data publishes late, so
-  recent DoD awards are sparse. Civilian agencies (DHS, VA, HHS, Treasury) are
-  better for demos.
+- **DoD awards lag about 90 days.** Department of Defense award data publishes
+  late, so recent DoD awards are sparse. DoD opportunities are current. Civilian
+  agencies (DHS, VA, HHS, Treasury) are better for award demos.
 - **Option and recompete labels.** The current end date often isn't the real
   end. `expiring_contracts` compares it with the potential end date (all
   options exercised) from bulk downloads. `final_period` means the last
@@ -152,8 +163,12 @@ software work at VA and searched their open roles by company name.
   follow-on link ("this notice may replace contract X, held by Y") is fuzzy by
   design: a recompete is issued under a new solicitation number, so it is matched
   on same agency, same NAICS, an incumbent ending within ~18 months, and notice-title
-  similarity. Incumbents are candidates with a confidence, never certainties;
-  confirm from the notice text (`sam_url`) before relying on one.
+  similarity, after any explicit evidence (the notice citing the award's PIID or
+  naming the contractor). Incumbents are candidates with a confidence, never
+  certainties; confirm from the notice text (`sam_url`) before relying on one.
+  When the real incumbent's contract sits outside the IT NAICS set or the
+  two-year window, the candidates can be unrelated, and in very large pools
+  (thousands of DoD awards) weak title matches are mostly noise.
 - **Synced daily.** Data is as fresh as the last sync. Check `data_freshness`
   in each response.
 - **Search caveats.** Descriptions come from USAspending and are often short.
@@ -186,6 +201,28 @@ work differently: over 180 days, VA had 15 awards of $1M or more under 541511
 (custom programming), 23 under 541512, and 151 across the `54151` prefix. The
 fix was a prefix match on NAICS, plus tool descriptions that tell the model to
 filter by NAICS and agency and then work from the winning companies.
+
+**A recompete can't be matched by number.** The obvious join between an open
+notice and the contract it replaces is the solicitation number. It doesn't work:
+a recompete is issued under a new number. On the live data, 97% of exact matches
+were a single standing GSA vehicle. The link has to be inferred from agency,
+NAICS, timing, and the notice text, so every candidate carries its evidence and a
+confidence label, and the server returns none rather than guess.
+
+**Agency codes don't line up across sources.** SAM.gov files Navy, Army, and Air
+Force notices under their own agency codes, while USAspending files their awards
+under the Department of Defense. Until that was folded together, 344 of 467 DoD
+notices were invisible to agency filters and incumbent matching. Sub-agency names
+differ too ("DEPT OF THE NAVY" vs. "Department of the Navy").
+
+**Test against a competitor, not just yourself.** I ran three rounds of the same
+questions through this server and a commercial GovCon intelligence product, using
+a different model family to run them and with answer keys built from USAspending
+and SAM.gov rather than from either server. Each round found real bugs: no lookup
+by contract number, missing solicitation numbers, the DoD agency codes. In the
+final round's fact lookups, this server didn't return a single wrong value. The
+commercial product won on breadth (subcontracts, forecasts, state and local data)
+and on analysis, as expected from a far larger product.
 
 **Contract data says who will hire, not how to apply.** USAspending has company
 names, addresses, and parent companies, but no websites or job listings. The
