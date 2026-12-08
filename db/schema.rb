@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -134,6 +134,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_000000) do
     t.string "protocol_version"
     t.boolean "is_error", default: false, null: false
     t.string "result_summary"
+    t.boolean "bot", default: false, null: false
+    t.index ["bot", "occurred_at"], name: "index_request_logs_on_bot_and_occurred_at"
     t.index ["ip", "rpc_method"], name: "index_request_logs_on_ip_and_rpc_method"
     t.index ["kind", "occurred_at"], name: "index_request_logs_on_kind_and_occurred_at"
     t.index ["occurred_at"], name: "index_request_logs_on_occurred_at"

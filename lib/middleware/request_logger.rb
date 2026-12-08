@@ -117,6 +117,7 @@ class RequestLogger
     if attrs[:rpc_method].present? && attrs[:rpc_method] != "initialize"
       attrs[:client_name], attrs[:client_version] = RequestLog.client_for(ip: attrs[:ip], user_agent: attrs[:user_agent])
     end
+    attrs[:bot] = RequestLog.bot?(**attrs.slice(:user_agent, :client_name, :tool_name))
     RequestLog.insert(attrs)
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { request_logger: path })

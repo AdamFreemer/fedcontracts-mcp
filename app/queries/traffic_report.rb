@@ -2,13 +2,19 @@
 class TrafficReport
   WINDOWS = { "24h" => 1.day, "7d" => 7.days, "30d" => 30.days, "180d" => 180.days }.freeze
   DEFAULT_WINDOW = "7d".freeze
+  AUDIENCES = %w[people bots all].freeze
+  DEFAULT_AUDIENCE = "people".freeze
   ARGUMENT_KEYS = %w[agency keyword name naics_code state notice_type set_aside].freeze
 
-  attr_reader :window, :since
+  attr_reader :window, :since, :audience, :bucket
 
-  def initialize(window: DEFAULT_WINDOW, now: Time.current)
+  # audience: "people" (not identified as a bot), "bots", or "all".
+  def initialize(window: DEFAULT_WINDOW, audience: DEFAULT_AUDIENCE, now: Time.current)
     @window = WINDOWS.key?(window) ? window : DEFAULT_WINDOW
+    @audience = AUDIENCES.include?(audience) ? audience : DEFAULT_AUDIENCE
+    @now = now
     @since = now - WINDOWS.fetch(@window)
+    @bucket = @window == "24h" ? "hour" : "day"
   end
 
   def summary
@@ -28,19 +34,25 @@ class TrafficReport
     }
   end
 
-  # One row per UTC day in the window, oldest first, zero-filled.
-  def daily
-    counts = logs.group(Arel.sql("date_trunc('day', occurred_at)::date"))
-                 .pluck(Arel.sql("date_trunc('day', occurred_at)::date"),
+  # One row per UTC hour (24h window) or day (longer), oldest first, zero-filled.
+  def series
+    trunc = "date_trunc('#{bucket}', occurred_at)" # occurred_at is stored as UTC
+    counts = logs.group(Arel.sql(trunc))
+                 .pluck(Arel.sql(trunc),
                         Arel.sql("COUNT(*) FILTER (WHERE rpc_method = 'tools/call')"),
                         Arel.sql("COUNT(*) FILTER (WHERE kind = 'mcp' AND rpc_method IS DISTINCT FROM 'tools/call')"),
                         Arel.sql("COUNT(*) FILTER (WHERE kind = 'page')"),
                         Arel.sql("COUNT(DISTINCT ip) FILTER (WHERE rpc_method = 'tools/call')"))
-                 .to_h { |day, *rest| [ day, rest ] }
-    (since.utc.to_date..Time.current.utc.to_date).map do |day|
-      tool, other, page, ips = counts.fetch(day, [ 0, 0, 0, 0 ])
-      { day:, tool_calls: tool, other_mcp: other, page_views: page, tool_unique_ips: ips }
+                 .to_h { |at, *rest| [ at.utc.to_i, rest ] }
+    buckets.map do |at|
+      tool, other, page, ips = counts.fetch(at.to_i, [ 0, 0, 0, 0 ])
+      { at:, tool_calls: tool, other_mcp: other, page_views: page, tool_unique_ips: ips }
     end
+  end
+
+  # Bot traffic in the window regardless of audience, so "people" shows what it hides.
+  def bot_requests
+    RequestLog.where(occurred_at: since.., bot: true).count
   end
 
   def tools
@@ -106,7 +118,21 @@ class TrafficReport
 
   private
 
-  def logs = RequestLog.where(occurred_at: since..)
+  def buckets
+    step = bucket == "hour" ? 1.hour : 1.day
+    first = bucket == "hour" ? since.utc.beginning_of_hour : since.utc.beginning_of_day
+    last = bucket == "hour" ? @now.utc.beginning_of_hour : @now.utc.beginning_of_day
+    (0..((last - first) / step).round).map { |i| first + (i * step) }
+  end
+
+  def logs
+    scope = RequestLog.where(occurred_at: since..)
+    case audience
+    when "people" then scope.where(bot: false)
+    when "bots" then scope.where(bot: true)
+    else scope
+    end
+  end
   def mcp = logs.where(kind: "mcp")
   def tool_calls = logs.where(rpc_method: "tools/call")
 

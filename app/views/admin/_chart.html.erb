@@ -1,0 +1,14 @@
+<%# locals: (rows:, segments:, label:, bucket:) -%>
+<% peak = [ rows.map { |r| segments.sum { |key, _| r[key] } }.max.to_i, 1 ].max %>
+<% stamp = ->(t) { bucket == "hour" ? t.strftime("%m-%d %H:00") : t.strftime("%Y-%m-%d") } %>
+<div class="chart" role="img" aria-label="<%= label %> per <%= bucket %>">
+  <% rows.each do |r| %>
+    <div class="bar" title="<%= stamp.(r[:at]) %> UTC: <%= segments.map { |key, _, name| "#{r[key]} #{name}" }.join(', ') %><%= " (#{r[:tool_unique_ips]} IPs)" if segments.any? { |key, _| key == :tool_calls } %>">
+      <% segments.each do |key, css, _| %>
+        <div class="<%= css %>" style="height: <%= (100.0 * r[key] / peak).round(2) %>%"></div>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<div class="chart-axis"><span><%= stamp.(rows.first[:at]) %></span><span>peak <%= number_with_delimiter(peak) %> per <%= bucket %></span><span><%= stamp.(rows.last[:at]) %></span></div>
+<p class="legend"><% segments.each do |_, css, name| %><i class="<%= css %>"></i><%= name %><% end %></p>

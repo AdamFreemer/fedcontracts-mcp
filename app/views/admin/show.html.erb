@@ -1,18 +1,28 @@
 <% s = @report.summary %>
-<% days = @report.daily %>
-<% peak = [ days.map { |d| d[:tool_calls] + d[:other_mcp] + d[:page_views] }.max.to_i, 1 ].max %>
-<% pct = ->(n) { "#{(100.0 * n / peak).round(2)}%" } %>
+<% rows = @report.series %>
 <% fmt = ->(n) { number_with_delimiter(n) } %>
+<% link = ->(**over) { admin_path(window: @report.window, audience: @report.audience, **over) } %>
 <main>
   <header>
     <h1>Traffic</h1>
-    <nav class="windows" aria-label="Time window">
-      <% TrafficReport::WINDOWS.each_key do |w| %>
-        <a href="<%= admin_path(window: w) %>" <%= "aria-current=page" if w == @report.window %>><%= w %></a>
-      <% end %>
-    </nav>
+    <div>
+      <nav class="windows" aria-label="Audience">
+        <% TrafficReport::AUDIENCES.each do |a| %>
+          <a href="<%= link.(audience: a) %>" <%= "aria-current=page" if a == @report.audience %>><%= a %></a>
+        <% end %>
+      </nav>
+      <nav class="windows" aria-label="Time window">
+        <% TrafficReport::WINDOWS.each_key do |w| %>
+          <a href="<%= link.(window: w) %>" <%= "aria-current=page" if w == @report.window %>><%= w %></a>
+        <% end %>
+      </nav>
+    </div>
   </header>
-  <p class="muted">Since <%= @report.since.utc.strftime("%Y-%m-%d %H:%M UTC") %>. Excludes /up, /health/data (uptime pings) and this page. Logs kept <%= RequestLog::RETENTION.inspect %>.</p>
+  <p class="muted">
+    Since <%= @report.since.utc.strftime("%Y-%m-%d %H:%M UTC") %>.
+    <% if @report.audience == "people" %>Showing traffic not identified as a bot; <%= fmt.(@report.bot_requests) %> bot requests hidden (<a href="<%= link.(audience: "bots") %>">see them</a>).<% end %>
+    Excludes /up, /health/data and this page. Logs kept <%= RequestLog::RETENTION.inspect %>.
+  </p>
 
   <dl class="stats">
     <div><dt>Tool calls</dt><dd><%= fmt.(s[:tool_calls]) %><span><%= fmt.(s[:tool_unique_ips]) %> IPs · <%= fmt.(s[:tool_errors]) %> errors</span></dd></div>
@@ -22,18 +32,18 @@
     <div><dt>404 / 405 probes</dt><dd><%= fmt.(s[:not_found]) %><span><%= fmt.(s[:throttled]) %> throttled (429)</span></dd></div>
   </dl>
 
-  <h2>By day (UTC)</h2>
-  <div class="chart" role="img" aria-label="Requests per day">
-    <% days.each do |d| %>
-      <div class="day" title="<%= d[:day] %>: <%= d[:tool_calls] %> tool calls (<%= d[:tool_unique_ips] %> IPs), <%= d[:other_mcp] %> other MCP, <%= d[:page_views] %> page views">
-        <div class="seg-tool" style="height: <%= pct.(d[:tool_calls]) %>"></div>
-        <div class="seg-other" style="height: <%= pct.(d[:other_mcp]) %>"></div>
-        <div class="seg-page" style="height: <%= pct.(d[:page_views]) %>"></div>
-      </div>
-    <% end %>
+  <div class="grid">
+    <section>
+      <h2>Tool calls per <%= @report.bucket %> (UTC)</h2>
+      <%= render "chart", rows:, bucket: @report.bucket, label: "Tool calls",
+                 segments: [ [ :tool_calls, "seg-tool", "tool calls" ] ] %>
+    </section>
+    <section>
+      <h2>Other traffic per <%= @report.bucket %> (UTC)</h2>
+      <%= render "chart", rows:, bucket: @report.bucket, label: "Other traffic",
+                 segments: [ [ :other_mcp, "seg-other", "other MCP (handshakes, tools/list)" ], [ :page_views, "seg-page", "landing page" ] ] %>
+    </section>
   </div>
-  <div class="chart-axis"><span><%= days.first[:day] %></span><span>peak <%= fmt.(peak) %>/day</span><span><%= days.last[:day] %></span></div>
-  <p class="legend"><i class="seg-tool"></i>tool calls<i class="seg-other"></i>other MCP (handshakes, tools/list)<i class="seg-page"></i>landing page</p>
 
   <div class="grid">
     <section>

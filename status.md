@@ -96,6 +96,7 @@ A LinkedIn post drove ~370 `POST /mcp` from 88 IPs in 8 hours (router logs only;
 
 - `RequestLogger` Rack middleware (after RemoteIp, before Rack::Attack) writes one `request_logs` row per request: path, status, ms, IP, UA, referer; for `/mcp` also JSON-RPC method, tool name + arguments, `isError`, the tool's one-line summary, and client name/version from `initialize` (copied onto later calls from the same IP + UA, since the transport is stateless). Skips `/up`, `/health/data`, `/admin`. Never fails a request.
 - `/admin`: HTTP Basic (`ADMIN_USER` / `ADMIN_PASSWORD`; 404 when unset), throttled 10/min/IP, `noindex`. `TrafficReport` query: totals, daily chart, per-tool calls/errors/latency, clients, top argument values, recent calls, IPs, UAs, referrers, 404 probes.
+- First day of data (2026-12-08): 724 MCP requests, 3 tool calls, 2 of them probes. The traffic is MCP directories, liveness monitors and research scanners (mcpbeat, glama, HostedMCPBot, census bots), not people. Added a `bot` flag (self-identified UA / clientInfo, or `__probe__` tool names; generic `node`/`python-httpx` deliberately not flagged since mcp-remote sends `node`), a people/bots/all toggle (people by default), and hourly charts for 24h with tool calls on their own scale. Decided not to block bots: the directories drive discovery, liveness checks drive listing status, and they cost almost nothing.
 - Retention 180 days via `rake analytics:prune`. Deploy steps: set `ADMIN_USER`/`ADMIN_PASSWORD`, add a daily Scheduler job for `bundle exec rake analytics:prune`.
 
 ## Blockers

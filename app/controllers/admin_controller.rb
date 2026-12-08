@@ -6,7 +6,7 @@ class AdminController < ActionController::Base
   before_action :require_admin
 
   def show
-    @report = TrafficReport.new(window: params[:window])
+    @report = TrafficReport.new(window: params[:window], audience: params[:audience])
   end
 
   private

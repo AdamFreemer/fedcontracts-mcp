@@ -59,6 +59,14 @@ RSpec.describe "Request logging", type: :request do
     expect(RequestLog.last.rpc_method).to eq("(unparseable)")
   end
 
+  it "flags bots by user agent, client name or probe tool name" do
+    rpc("tools/list", headers: agent.merge("HTTP_USER_AGENT" => "mcpbeat/0.1 (+https://mcpbeat.com/bot/)"))
+    rpc("tools/call", { name: "__verifymcp_probe__", arguments: {} })
+    rpc("tools/list")
+
+    expect(RequestLog.order(:id).pluck(:bot)).to eq([ true, true, false ])
+  end
+
   it "logs landing page views with the referrer" do
     get "/", headers: { "HTTP_REFERER" => "https://news.ycombinator.com/" }
 

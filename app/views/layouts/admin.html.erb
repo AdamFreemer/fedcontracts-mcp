@@ -29,6 +29,7 @@
                border-top: 4px double var(--ink); padding-top: 1rem; }
       h1 { font-size: 1.5rem; margin: 0; }
       h2 { font-size: 1.0625rem; margin: 2.25rem 0 0.75rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--rule); }
+      nav.windows { text-align: right; }
       nav.windows a { margin-left: 0.75rem; text-decoration: none; padding: 0.1rem 0.5rem; border-radius: 999px; }
       nav.windows a[aria-current] { background: var(--ink); color: var(--paper); }
       .muted { color: var(--muted); }
@@ -48,10 +49,10 @@
       td.nowrap { white-space: nowrap; }
       .err { color: var(--warn); font-weight: 600; }
       .chart { display: flex; align-items: flex-end; gap: 2px; height: 10rem; padding-top: 0.5rem; border-bottom: 1px solid var(--rule); }
-      .chart .day { flex: 1; display: flex; flex-direction: column-reverse; min-width: 3px; height: 100%; }
-      .chart .seg-tool { background: var(--blue); }
-      .chart .seg-other { background: var(--blue-soft); }
-      .chart .seg-page { background: var(--green); }
+      .chart .bar { flex: 1; display: flex; flex-direction: column-reverse; min-width: 3px; height: 100%; }
+      .seg-tool { background: var(--blue); }
+      .seg-other { background: var(--blue-soft); }
+      .seg-page { background: var(--green); }
       .chart-axis { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
       .legend { font-size: 0.8125rem; color: var(--muted); margin: 0.5rem 0 0; }
       .legend i { display: inline-block; width: 0.7rem; height: 0.7rem; margin: 0 0.3rem 0 0.9rem; vertical-align: -1px; }

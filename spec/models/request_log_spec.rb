@@ -28,6 +28,24 @@ RSpec.describe RequestLog do
     end
   end
 
+  describe ".bot?" do
+    it "flags self-identified crawlers, monitors and probe tools" do
+      expect(described_class.bot?(user_agent: "mcpbeat/0.1 (+https://mcpbeat.com/bot/; liveness check)")).to be(true)
+      expect(described_class.bot?(user_agent: "HostedMCPBot/1.0")).to be(true)
+      expect(described_class.bot?(client_name: "glama")).to be(true)
+      expect(described_class.bot?(client_name: "AgentWebCensus")).to be(true)
+      expect(described_class.bot?(tool_name: "__verifymcp_auth_probe_38ceb73b09e57e06__")).to be(true)
+    end
+
+    it "does not flag real clients or generic HTTP libraries" do
+      expect(described_class.bot?(user_agent: "Claude-User", client_name: "claude-ai", tool_name: "search_awards")).to be(false)
+      expect(described_class.bot?(user_agent: "node", client_name: "mcp-remote")).to be(false)
+      expect(described_class.bot?(user_agent: "python-httpx/0.28.1")).to be(false)
+      expect(described_class.bot?(client_name: "Cursor")).to be(false)
+      expect(described_class.bot?).to be(false)
+    end
+  end
+
   it "validates kind" do
     expect(build(:request_log, kind: "bogus")).not_to be_valid
   end

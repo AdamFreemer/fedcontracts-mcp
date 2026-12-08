@@ -33,11 +33,43 @@ RSpec.describe TrafficReport do
   end
 
   it "zero-fills daily counts across the window" do
-    daily = report.daily
-    expect(daily.size).to eq(8)
-    expect(daily.last).to include(day: now.to_date, tool_calls: 2, other_mcp: 2, page_views: 1, tool_unique_ips: 2)
-    expect(daily.find { |d| d[:day] == 2.days.ago.to_date }).to include(tool_calls: 1)
-    expect(daily.first).to include(tool_calls: 0, page_views: 0)
+    rows = report.series
+    expect(report.bucket).to eq("day")
+    expect(rows.size).to eq(8)
+    expect(rows.last).to include(at: now.utc.beginning_of_day, tool_calls: 2, other_mcp: 2, page_views: 1, tool_unique_ips: 2)
+    expect(rows.find { |r| r[:at] == 2.days.ago.utc.beginning_of_day }).to include(tool_calls: 1)
+    expect(rows.first).to include(tool_calls: 0, page_views: 0)
+  end
+
+  it "buckets the 24h window by hour" do
+    rows = described_class.new(window: "24h", now:).series
+    expect(rows.size).to eq(25)
+    expect(rows.last[:at]).to eq(now.utc.beginning_of_hour)
+    expect(rows.find { |r| r[:at] == 1.hour.ago.utc.beginning_of_hour }).to include(tool_calls: 2, page_views: 1)
+  end
+
+  describe "audience" do
+    before do
+      create(:request_log, :tool_call, bot: true, tool_name: "__probe__", client_name: "mcpbeat", ip: "10.0.0.50")
+      create(:request_log, rpc_method: "tools/list", bot: true, ip: "10.0.0.50")
+    end
+
+    it "shows people by default and counts what it hides" do
+      expect(report.audience).to eq("people")
+      expect(report.summary).to include(tool_calls: 3, mcp_requests: 5)
+      expect(report.bot_requests).to eq(2)
+    end
+
+    it "shows only bots" do
+      bots = described_class.new(audience: "bots", now:)
+      expect(bots.summary).to include(tool_calls: 1, mcp_requests: 2)
+      expect(bots.clients.first).to include(name: "mcpbeat")
+    end
+
+    it "shows everything, and falls back to people for unknown values" do
+      expect(described_class.new(audience: "all", now:).summary).to include(tool_calls: 4, mcp_requests: 7)
+      expect(described_class.new(audience: "aliens", now:).audience).to eq("people")
+    end
   end
 
   it "ranks tools with errors and latency" do
