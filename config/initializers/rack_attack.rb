@@ -18,6 +18,11 @@ class Rack::Attack
     req.ip if req.path == "/"
   end
 
+  # Admin dashboard: slows password guessing to a crawl.
+  throttle("admin/ip", limit: 10, period: 1.minute) do |req|
+    req.ip if req.path == "/admin" || req.path.start_with?("/admin/")
+  end
+
   # JSON-RPC-shaped 429 with Retry-After, so MCP clients get a readable error.
   self.throttled_responder = lambda do |req|
     match = req.env["rack.attack.match_data"] || {}

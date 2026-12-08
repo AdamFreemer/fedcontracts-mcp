@@ -6,6 +6,9 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
   get "health/data" => "health#data"
 
+  # Private traffic dashboard (HTTP Basic auth; 404 unless ADMIN_USER/ADMIN_PASSWORD are set).
+  get "admin" => "admin#show"
+
   # MCP endpoint (stateless Streamable HTTP, JSON responses). See app/mcp/mcp_endpoint.rb.
   mount McpEndpoint, at: "/mcp"
 

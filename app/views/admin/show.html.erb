@@ -1,0 +1,118 @@
+<% s = @report.summary %>
+<% days = @report.daily %>
+<% peak = [ days.map { |d| d[:tool_calls] + d[:other_mcp] + d[:page_views] }.max.to_i, 1 ].max %>
+<% pct = ->(n) { "#{(100.0 * n / peak).round(2)}%" } %>
+<% fmt = ->(n) { number_with_delimiter(n) } %>
+<main>
+  <header>
+    <h1>Traffic</h1>
+    <nav class="windows" aria-label="Time window">
+      <% TrafficReport::WINDOWS.each_key do |w| %>
+        <a href="<%= admin_path(window: w) %>" <%= "aria-current=page" if w == @report.window %>><%= w %></a>
+      <% end %>
+    </nav>
+  </header>
+  <p class="muted">Since <%= @report.since.utc.strftime("%Y-%m-%d %H:%M UTC") %>. Excludes /up, /health/data (uptime pings) and this page. Logs kept <%= RequestLog::RETENTION.inspect %>.</p>
+
+  <dl class="stats">
+    <div><dt>Tool calls</dt><dd><%= fmt.(s[:tool_calls]) %><span><%= fmt.(s[:tool_unique_ips]) %> IPs · <%= fmt.(s[:tool_errors]) %> errors</span></dd></div>
+    <div><dt>All MCP requests</dt><dd><%= fmt.(s[:mcp_requests]) %><span><%= fmt.(s[:mcp_unique_ips]) %> IPs · <%= fmt.(s[:initializes]) %> initializes</span></dd></div>
+    <div><dt>Tool latency</dt><dd><%= s[:p50_ms] || "–" %> ms<span>p50 · p95 <%= s[:p95_ms] || "–" %> ms</span></dd></div>
+    <div><dt>Landing page views</dt><dd><%= fmt.(s[:page_views]) %><span><%= fmt.(s[:page_unique_ips]) %> IPs</span></dd></div>
+    <div><dt>404 / 405 probes</dt><dd><%= fmt.(s[:not_found]) %><span><%= fmt.(s[:throttled]) %> throttled (429)</span></dd></div>
+  </dl>
+
+  <h2>By day (UTC)</h2>
+  <div class="chart" role="img" aria-label="Requests per day">
+    <% days.each do |d| %>
+      <div class="day" title="<%= d[:day] %>: <%= d[:tool_calls] %> tool calls (<%= d[:tool_unique_ips] %> IPs), <%= d[:other_mcp] %> other MCP, <%= d[:page_views] %> page views">
+        <div class="seg-tool" style="height: <%= pct.(d[:tool_calls]) %>"></div>
+        <div class="seg-other" style="height: <%= pct.(d[:other_mcp]) %>"></div>
+        <div class="seg-page" style="height: <%= pct.(d[:page_views]) %>"></div>
+      </div>
+    <% end %>
+  </div>
+  <div class="chart-axis"><span><%= days.first[:day] %></span><span>peak <%= fmt.(peak) %>/day</span><span><%= days.last[:day] %></span></div>
+  <p class="legend"><i class="seg-tool"></i>tool calls<i class="seg-other"></i>other MCP (handshakes, tools/list)<i class="seg-page"></i>landing page</p>
+
+  <div class="grid">
+    <section>
+      <h2>Tools</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tool</th><th class="num">Calls</th><th class="num">Errors</th><th class="num">IPs</th><th class="num">p50 ms</th><th class="num">p95 ms</th></tr></thead>
+        <tbody>
+          <% @report.tools.each do |t| %>
+            <tr><td><code><%= t[:name] || "(none)" %></code></td><td class="num"><%= fmt.(t[:calls]) %></td><td class="num"><%= t[:errors] %></td><td class="num"><%= t[:unique_ips] %></td><td class="num"><%= t[:p50_ms] %></td><td class="num"><%= t[:p95_ms] %></td></tr>
+          <% end %>
+        </tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>Clients <span class="muted">(from initialize)</span></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Client</th><th>Version</th><th class="num">Tool calls</th><th class="num">Requests</th><th class="num">IPs</th></tr></thead>
+        <tbody>
+          <% @report.clients.each do |c| %>
+            <tr><td><%= c[:name] %></td><td class="muted"><%= c[:latest_version] %></td><td class="num"><%= fmt.(c[:tool_calls]) %></td><td class="num"><%= fmt.(c[:requests]) %></td><td class="num"><%= c[:unique_ips] %></td></tr>
+          <% end %>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <h2>What people ask about</h2>
+  <div class="grid">
+    <% TrafficReport::ARGUMENT_KEYS.each do |key| %>
+      <% rows = @report.top_arguments(key) %>
+      <% next if rows.empty? %>
+      <section>
+        <div class="table-wrap"><table>
+          <thead><tr><th><code><%= key %></code></th><th class="num">Calls</th></tr></thead>
+          <tbody><% rows.each do |r| %><tr><td class="wrap"><%= r[:value] %></td><td class="num"><%= r[:count] %></td></tr><% end %></tbody>
+        </table></div>
+      </section>
+    <% end %>
+  </div>
+
+  <h2>Recent tool calls</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Time (UTC)</th><th>Tool</th><th>Arguments</th><th>Result</th><th>Client</th><th>IP</th><th class="num">ms</th></tr></thead>
+    <tbody>
+      <% @report.recent_tool_calls.each do |r| %>
+        <tr>
+          <td class="nowrap"><%= r.occurred_at.utc.strftime("%m-%d %H:%M:%S") %></td>
+          <td><code><%= r.tool_name %></code></td>
+          <td class="wrap"><code><%= r.tool_arguments.to_json %></code></td>
+          <td class="wrap <%= "err" if r.is_error %>"><%= r.result_summary %></td>
+          <td class="wrap"><%= r.client_name %> <span class="muted"><%= r.client_version %></span></td>
+          <td class="nowrap"><%= r.ip %></td>
+          <td class="num"><%= r.duration_ms %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table></div>
+
+  <div class="grid">
+    <section>
+      <h2>JSON-RPC methods</h2>
+      <table><tbody><% @report.rpc_methods.each do |r| %><tr><td><code><%= r[:value] %></code></td><td class="num"><%= fmt.(r[:count]) %></td></tr><% end %></tbody></table>
+    </section>
+    <section>
+      <h2>Top MCP IPs</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>IP</th><th>Client</th><th class="num">Tool calls</th><th class="num">Requests</th><th>Last seen</th></tr></thead>
+        <tbody><% @report.top_ips.each do |r| %><tr><td class="nowrap"><%= r[:ip] %></td><td><%= r[:client] %></td><td class="num"><%= r[:tool_calls] %></td><td class="num"><%= r[:requests] %></td><td class="nowrap muted"><%= r[:last_seen]&.utc&.strftime("%m-%d %H:%M") %></td></tr><% end %></tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>MCP user agents</h2>
+      <table><tbody><% @report.user_agents.each do |r| %><tr><td class="wrap"><%= r[:value] %></td><td class="num"><%= fmt.(r[:count]) %></td></tr><% end %></tbody></table>
+    </section>
+    <section>
+      <h2>Landing page referrers</h2>
+      <table><tbody><% @report.referrers.each do |r| %><tr><td class="wrap"><%= r[:value] %></td><td class="num"><%= r[:count] %></td></tr><% end %></tbody></table>
+      <h2>404 / 405 paths</h2>
+      <table><tbody><% @report.not_found_paths.each do |r| %><tr><td class="wrap"><code><%= r[:value] %></code></td><td class="num"><%= r[:count] %></td></tr><% end %></tbody></table>
+    </section>
+  </div>
+</main>

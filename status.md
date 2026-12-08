@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-08_
 
 ## Current milestone
 
-**Milestone 10** — done (live at https://fedcontracts.adamfreemer.com/mcp). Two dashboard steps left for Adam: Scheduler job and uptime monitor. M11 done.
+All 12 milestones done; v0.3.0 live at https://fedcontracts.adamfreemer.com/mcp, syncs running daily. Post-launch: traffic analytics + `/admin` dashboard (2026-12-08, not yet deployed).
 
 ## Milestones
 
@@ -89,6 +89,14 @@ Not fixed: 14 notices carry "Â" mojibake from mixed UTF-8 fragments inside SAM'
 Market check (2026-11-29): established commercial GovCon intelligence products already ship MCP servers with far broader data, so MCP access alone is not a differentiator.
 
 Deliberately not done: a `company_jobs` tool (the job-connector ecosystem — official LinkedIn, Indeed, ZipRecruiter, dozens of community ones — already covers it; out of this server's lane) and a DoD announcements source (SAM already covers DoD opportunities; war.gov RSS is weak/fragile). Deferred post-Monday: services-as-default `work_type`, a compact output mode, signing-date-vs-obligation trend in `company_profile`.
+
+### Traffic analytics (2026-12-08)
+
+A LinkedIn post drove ~370 `POST /mcp` from 88 IPs in 8 hours (router logs only; Heroku keeps 1,500 lines and Basic dynos have no Metrics). Built first-party logging:
+
+- `RequestLogger` Rack middleware (after RemoteIp, before Rack::Attack) writes one `request_logs` row per request: path, status, ms, IP, UA, referer; for `/mcp` also JSON-RPC method, tool name + arguments, `isError`, the tool's one-line summary, and client name/version from `initialize` (copied onto later calls from the same IP + UA, since the transport is stateless). Skips `/up`, `/health/data`, `/admin`. Never fails a request.
+- `/admin`: HTTP Basic (`ADMIN_USER` / `ADMIN_PASSWORD`; 404 when unset), throttled 10/min/IP, `noindex`. `TrafficReport` query: totals, daily chart, per-tool calls/errors/latency, clients, top argument values, recent calls, IPs, UAs, referrers, 404 probes.
+- Retention 180 days via `rake analytics:prune`. Deploy steps: set `ADMIN_USER`/`ADMIN_PASSWORD`, add a daily Scheduler job for `bundle exec rake analytics:prune`.
 
 ## Blockers
 

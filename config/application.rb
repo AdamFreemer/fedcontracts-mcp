@@ -18,6 +18,8 @@ require "action_cable/engine"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative "../lib/middleware/request_logger"
+
 module Fedcontracts
   VERSION = "0.3.0"
 
@@ -28,7 +30,7 @@ module Fedcontracts
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets middleware tasks])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -42,5 +44,8 @@ module Fedcontracts
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # Traffic logging for /admin. After RemoteIp (real client IP), before Rack::Attack.
+    config.middleware.insert_after ActionDispatch::RemoteIp, RequestLogger
   end
 end
