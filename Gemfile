@@ -60,6 +60,6 @@ group :development, :test do
 end
 
 group :test do
-  gem "webmock", "~> 3.42"
+  gem "webmock", "~> 4.4"
   gem "vcr", "~> 6.4"
 end
