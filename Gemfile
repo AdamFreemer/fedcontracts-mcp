@@ -26,7 +26,7 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Official MCP Ruby SDK
-gem "mcp", "~> 1.11"
+gem "mcp", "~> 1.13"
 
 # HTTP client for USAspending, with retry/backoff middleware
 gem "faraday", "~> 2.15"
