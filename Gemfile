@@ -29,7 +29,7 @@ gem "thruster", require: false
 gem "mcp", "~> 1.11"
 
 # HTTP client for USAspending, with retry/backoff middleware
-gem "faraday", "~> 2.15"
+gem "faraday", "~> 2.16"
 gem "faraday-retry", "~> 2.4"
 
 # Rate limiting for /mcp
