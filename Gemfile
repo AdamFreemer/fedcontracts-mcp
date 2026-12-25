@@ -36,7 +36,7 @@ gem "faraday-retry", "~> 2.4"
 gem "rack-attack", "~> 6.8"
 
 # USAspending bulk downloads arrive as zipped CSV
-gem "rubyzip", "~> 3.7", require: "zip"
+gem "rubyzip", "~> 3.9", require: "zip"
 gem "csv", "~> 3.3"
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
